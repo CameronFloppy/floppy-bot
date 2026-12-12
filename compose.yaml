@@ -1,0 +1,29 @@
+name: floppy-bot
+services:
+  bot:
+    build: .
+    env_file: .env
+    restart: unless-stopped
+    init: true
+    read_only: true
+    ports:
+      - "127.0.0.1:8787:8787"
+    tmpfs:
+      - /tmp
+    volumes:
+      - bot-data:/app/data
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(Date.now()-Number(require('node:fs').readFileSync('/tmp/floppy-heartbeat'))<90000?0:1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      options:
+        max-size: "5m"
+        max-file: "3"
+volumes:
+  bot-data:

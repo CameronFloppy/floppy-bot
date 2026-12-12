@@ -1,0 +1,10 @@
+# Floppy Bot development
+
+This project is a private single-channel Twitch chat and rewards bot with an SSH-accessible command manager. Keep server operations separate from development. Never launch production, publish code, create actual rewards, or expose ports externally without authorization.
+
+- Node 24.12+ runs erasable TypeScript directly. Use ESM with explicit .ts extensions, descriptive function names and short purpose comments. Keep the runtime dependency-free where practical.
+- src/main.ts dispatches CLI actions and wires services. auth.ts handles provider grants and rotation. events.ts owns outbound Twitch EventSub WebSockets. chat.ts owns commands and cooldowns. songs.ts owns Spotify requests, recovery and deduplication. history.ts and rewards.ts store redemptions and control manual actions. admin.ts serves web/ and private JSON routes. test/ uses node:test.
+- Use npm ci, npm run check, npm test and node --check web/app.js. Validate docker compose config -q with a local .env and docker compose build. See README for dashboard preview, OAuth, deployment verification and rollback. No separate JS bundle or transpilation step.
+- Use .env.example for ADMIN_PASSWORD, TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET, REWARDS_ENABLED, SONG_REWARD_ID, SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_DEVICE_NAME and ALLOW_EXPLICIT. IN_CONTAINER is image-internal. Never commit .env, callback URLs containing codes, tokens, or state.
+- Store tokens and SQLite files in data/ (Compose volume bot-data). commands.sqlite stores trigger, response and switch. history.sqlite records viewer and redemption details by Twitch ID. requests.sqlite tracks song outcomes by redemption ID. Schemas initialize on first use. Before changing an existing schema, implement a transactional versioned migration, back up the stopped volume and test upgrade and rollback on a copy.
+- Preserve the Spotify pre-write journal and manual review for uncertain writes. Keep the dashboard private and host-bound to loopback. Use simulated provider calls in tests. Do not read or log secrets.

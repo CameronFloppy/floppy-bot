@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Floppy Bot</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header><div class="wrap top">
+    <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="#8059ff" d="M5 1H26L35 10V31Q35 35 31 35H5Q1 35 1 31V5Q1 1 5 1"/><path fill="#fff" d="M10 1H24V10H10ZM7 30V17H29V30Z"/><path stroke="#241a3a" stroke-width="3" d="M13 21V26M23 21V26M20 3V8"/></svg>
+    <strong>Floppy Bot</strong><span id="channel"></span><span id="status">Connecting</span>
+  </div></header>
+  <main class="wrap">
+    <nav aria-label="Dashboard">
+      <button data-page="commands" aria-pressed="true">Commands</button>
+      <button data-page="songs">Songs</button>
+      <button data-page="rewards">Other rewards</button>
+    </nav>
+    <section class="heading"><div><h1>Commands</h1><p id="summary"></p></div><button id="create" class="primary">+ New command</button></section>
+    <div id="error" role="alert"></div>
+    <div class="panel">
+      <div class="filters">
+        <input type="search" aria-label="Search entries" placeholder="Search commands">
+        <select aria-label="Filter by status"></select>
+      </div>
+      <div id="rows"></div>
+    </div>
+    <footer>Floppy Bot &nbsp; / &nbsp; Private dashboard</footer>
+  </main>
+  <dialog aria-labelledby="title">
+    <form>
+      <h2 id="title">New command</h2>
+      <label>Command<input id="name" required maxlength="31" pattern="![a-zA-Z0-9_]{1,30}" placeholder="!socials"></label>
+      <label>Reply<textarea id="response" required maxlength="400" rows="4"></textarea></label>
+      <small>Use {user} to include the viewer’s Twitch login.</small>
+      <label class="check"><input type="checkbox" id="enabled"> Enabled</label>
+      <div id="formError" role="alert"></div>
+      <div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary">Save command</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
