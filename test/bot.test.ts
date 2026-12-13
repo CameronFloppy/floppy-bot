@@ -1,3 +1,4 @@
+import { Settings } from '../src/settings.ts'
 import { rewardControls } from '../src/rewards.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -35,7 +36,7 @@ test('admin API updates chat immediately and requires authentication and same or
   const commands = new Commands(':memory:', true)
   const history = new History(':memory:')
   const password = 'example-password-test'
-  const server = dashboard(commands, history, password, 'cam', () => true)
+  const server = dashboard(commands, history, password, () => true, new Settings(true, ':memory:'))
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => { server.close() })

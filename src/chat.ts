@@ -60,16 +60,17 @@ export class Commands {
 }
 
 /** Match whole commands and apply per-viewer and channel-wide cooldowns. */
-export function createChatHandler(commands: Commands, started = Date.now()) {
+export function createChatHandler(commands: Commands, started = Date.now(), cooldowns = () => ({ globalCooldown: 2, userCooldown: 10 })) {
   const lastCommand = new Map<string, number>()
   let lastReply = -Infinity
   return function reply(user: string, text: string, now = Date.now()) {
     const trigger = text.trim().split(/\s+/)[0].toLowerCase()
-    if (!trigger.startsWith('!') || now - lastReply < 2000 || now - (lastCommand.get(user) ?? -Infinity) < 10000) return
+    const { globalCooldown, userCooldown } = cooldowns()
+    if (!trigger.startsWith('!') || now - lastReply < globalCooldown * 1000 || now - (lastCommand.get(user) ?? -Infinity) < userCooldown * 1000) return
     const active = commands.list().filter(command => command.enabled)
     const command = active.find(command => command.name === trigger)
     if (!command) return
-    for (const [id, time] of lastCommand) if (now - time >= 10000) lastCommand.delete(id)
+    for (const [id, time] of lastCommand) if (now - time >= userCooldown * 1000) lastCommand.delete(id)
     lastCommand.set(user, now)
     lastReply = now
     if (trigger === '!help') return ('Commands: ' + active.map(item => item.name).join(', ')).slice(0, 490)

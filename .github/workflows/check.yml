@@ -13,5 +13,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - run: node --check web/app.js && node --check web/settings.js
       - run: npm test
       - run: cp .env.example .env && docker compose config -q && docker compose build

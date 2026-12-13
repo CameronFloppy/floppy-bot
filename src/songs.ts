@@ -13,7 +13,7 @@ export function trackId(input: string) {
 }
 
 /** Resolve a Spotify track or take the first search result, respecting content settings. */
-export async function findTrack(spotify: Api, input: string): Promise<Track | undefined> {
+export async function findTrack(spotify: Api, input: string, explicit = process.env.ALLOW_EXPLICIT === 'true'): Promise<Track | undefined> {
   const query = input.trim()
   const id = trackId(query)
   if (!query || query.length > 250 || (!id && /https?:|spotify:/i.test(query))) return
@@ -21,15 +21,15 @@ export async function findTrack(spotify: Api, input: string): Promise<Track | un
     ? await spotify.api('tracks/' + id)
     : (await spotify.api('search?' + new URLSearchParams({ q: query, type: 'track', limit: '1' }))).tracks.items[0]
   if (!track || !/^spotify:track:[a-zA-Z0-9]{22}$/.test(track.uri) || track.is_playable === false || track.restrictions) return
-  if (process.env.ALLOW_EXPLICIT !== 'true' && track.explicit !== false) return
+  if (!explicit && track.explicit !== false) return
   return track
 }
 
 /** Target only the named, active desktop and distinguish uncertain writes from rejections. */
-export async function queueSong(spotify: Api, deviceName: string, input: string, matched?: (track: Track) => void): Promise<Outcome> {
+export async function queueSong(spotify: Api, deviceName: string, input: string, matched?: (track: Track) => void, explicit?: boolean, active = () => true): Promise<Outcome> {
   let writing = false
   try {
-    const track = await findTrack(spotify, input)
+    const track = await findTrack(spotify, input, explicit)
     if (!track) return 'CANCELED'
     matched?.(track)
     const { devices }: { devices: Device[] } = await spotify.api('me/player/devices')
@@ -40,6 +40,7 @@ export async function queueSong(spotify: Api, deviceName: string, input: string,
       return 'CANCELED'
     }
     const params = new URLSearchParams({ uri: track.uri, device_id: device.id })
+    if (!active()) return 'REVIEW'
     writing = true
     await spotify.api('me/player/queue?' + params, 'POST')
     return 'FULFILLED'
@@ -79,7 +80,7 @@ export class Redemptions {
 }
 
 /** Reconcile outstanding redemptions after disconnects and on EventSub notifications. */
-export function songWorker(history: History, twitch: Api, broadcaster: string, reward: string, spotify: Api, device: string) {
+export function songWorker(history: History, twitch: Api, broadcaster: string, reward: string, spotify: Api, device: string, explicit: boolean, active: () => boolean) {
   const journal = new Redemptions('data/requests.sqlite')
   const params = new URLSearchParams({ broadcaster_id: broadcaster, reward_id: reward })
   const endpoint = 'channel_points/custom_rewards/redemptions?' + params
@@ -96,12 +97,13 @@ export function songWorker(history: History, twitch: Api, broadcaster: string, r
         cursor = page.pagination?.cursor
       } while (cursor)
       for (const item of pending) {
+        if (!active()) return
         try {
           history.record(item, true)
           await journal.process(item, input => queueSong(spotify, device, input, track => {
             const artists = track.artists.map(artist => artist.name).join(', ')
             history.match(item.id, track.name + ' — ' + artists, track.uri.split(':')[2])
-          }), async status => {
+          }, explicit, active), async status => {
             await twitch.api(endpoint + '&id=' + encodeURIComponent(item.id), 'PATCH', { status })
             history.status(item.id, status)
           }, () => history.status(item.id, 'REVIEW'))

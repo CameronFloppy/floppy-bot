@@ -1,30 +1,38 @@
-import { writeFileSync, mkdirSync } from 'node:fs'
-import { Account, rewardsEnabled, setting } from './auth.ts'
-import { Commands, createChatHandler } from './chat.ts'
+import { mkdirSync } from 'node:fs'
+import { setting } from './auth.ts'
+import { Commands } from './chat.ts'
 import { dashboard } from './admin.ts'
-import { listen, subscribe } from './events.ts'
-import { rewardControls, type Controls } from './rewards.ts'
+import { Settings } from './settings.ts'
+import { runtime } from './runtime.ts'
 import { History } from './history.ts'
-import { songWorker } from './songs.ts'
+
 
 /** Run one setup action or start the bot and its private administration UI. */
 async function main() {
   const [action = 'start', argument] = process.argv.slice(2)
   process.umask(0o077)
-  if (action === 'auth-spotify') return new Account('spotify').authorize()
+  mkdirSync('data', { recursive: true })
+  const settings = new Settings(action === 'dashboard')
+  const { rewards: rewardsEnabled } = settings.preferences
+  if (action === 'auth-spotify') return settings.account('spotify').authorize()
   if (action === 'devices') {
-    const { devices } = await new Account('spotify').api('me/player/devices')
+    const { devices } = await settings.account('spotify').api('me/player/devices')
     for (const device of devices) console.log(device.name, device.is_active ? '(active)' : '')
     return
   }
-  mkdirSync('data', { recursive: true })
-  const history = new History('data/history.sqlite')
-  if (action === 'dashboard') {
-    return startDashboard(history, 'Offline', false, () => false)
+  if (action === 'dashboard' || action === 'start') {
+    const history = new History('data/history.sqlite')
+    const commands = new Commands('data/commands.sqlite', false)
+    await settings.maintain()
+    const live = runtime(settings, history, commands)
+    const server = dashboard(commands, history, setting('ADMIN_PASSWORD'), live.online, settings, live.controls)
+    server.listen(8787, process.env.IN_CONTAINER === 'true' ? '0.0.0.0' : '127.0.0.1',
+      () => console.log('Dashboard on port 8787'))
+    return
   }
-  const twitch = new Account('twitch')
+  const twitch = settings.account('broadcaster')
   if (action === 'auth-twitch') return twitch.authorize()
-  const { user_id, login } = await twitch.validate()
+  const { user_id } = await twitch.validate()
   const broadcaster = 'broadcaster_id=' + user_id
   const rewardsPath = 'channel_points/custom_rewards?' + broadcaster
   if (action === 'create-reward' || action === 'create-manual' || action === 'rewards') {
@@ -51,60 +59,7 @@ async function main() {
     console.log('SONG_REWARD_ID=' + data[0].id)
     return
   }
-  if (action !== 'start') throw new Error('Unknown command')
-  const rewardId = process.env.SONG_REWARD_ID?.trim()
-  let sync: (() => Promise<void>) | undefined
-  if (rewardId) {
-    if (!rewardsEnabled) throw new Error('Set REWARDS_ENABLED=true first')
-    const { data } = await twitch.api(rewardsPath + '&only_manageable_rewards=true&id=' + encodeURIComponent(rewardId))
-    const reward = data[0]
-    if (!reward?.is_user_input_required || reward.should_redemptions_skip_request_queue) {
-      throw new Error('Use a bot-created reward requiring input and manual fulfillment')
-    }
-    const spotify = new Account('spotify')
-    await spotify.access()
-    sync = songWorker(history, twitch, user_id, rewardId, spotify, setting('SPOTIFY_DEVICE_NAME'))
-  }
-  const controls = rewardsEnabled ? await rewardControls(twitch, history, user_id) : undefined
-  let heartbeat = 0
-  const commands = startDashboard(history, login, Boolean(sync), () => Date.now() - heartbeat < 60000, controls)
-  const reply = createChatHandler(commands)
-  setInterval(async () => {
-    try {
-      if ((await twitch.validate()).user_id !== user_id) throw new Error('Account changed')
-    } catch (error) {
-      console.error('Twitch validation failed:', error instanceof Error && error.message)
-      process.exit(1)
-    }
-  }, 55 * 60000)
-  if (sync) setInterval(sync, 60000)
-  listen(async session => {
-    await subscribe(twitch, session, user_id, rewardsEnabled)
-    void sync?.()
-  }, async event => {
-    if (event.chatter_user_id === user_id && !event.message.text.startsWith('!')) return
-    const message = reply(event.chatter_user_login, event.message.text)
-    if (!message) return
-    const result = await twitch.api('chat/messages', 'POST', { broadcaster_id: user_id, sender_id: user_id, message })
-    if (!result.data[0].is_sent) console.warn('Twitch dropped reply:', result.data[0].drop_reason?.code)
-  }, event => {
-    history.record(event, event.reward.id === rewardId)
-    if (event.reward.id === rewardId) void sync?.()
-  }, () => {
-    if (Date.now() - heartbeat > 5000) {
-      heartbeat = Date.now()
-      writeFileSync('/tmp/floppy-heartbeat', String(heartbeat))
-    }
-  })
-}
-
-/** Keep local development on loopback. Docker publishes the internal port only to host loopback. */
-function startDashboard(history: History, login: string, songs: boolean, online: () => boolean, controls?: Controls) {
-  const commands = new Commands('data/commands.sqlite', songs)
-  const server = dashboard(commands, history, setting('ADMIN_PASSWORD'), login, online, controls)
-  server.listen(8787, process.env.IN_CONTAINER === 'true' ? '0.0.0.0' : '127.0.0.1',
-    () => console.log('Dashboard on port 8787'))
-  return commands
+  throw new Error('Unknown command')
 }
 
 main().catch(error => {

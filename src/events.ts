@@ -6,13 +6,13 @@ export type Chat = { chatter_user_id: string, chatter_user_login: string, messag
 type Session = { id: string, keepalive_timeout_seconds: number | null, reconnect_url: string }
 
 /** Subscribe a fresh session to the broadcaster's chat and optionally all reward redemptions. */
-export async function subscribe(twitch: Pick<Account, 'api'>, session: string, broadcaster: string, rewards: boolean) {
+export async function subscribe(twitch: Pick<Account, 'api'>, session: string, broadcaster: string, rewards: boolean, chat: Pick<Account, 'api'> = twitch, sender = broadcaster) {
   const condition = { broadcaster_user_id: broadcaster }
-  const register = (type: string, filter: object, version = '1') => twitch.api('eventsub/subscriptions', 'POST', {
+  const register = (type: string, filter: object, version = '1') => (type === 'channel.chat.message' ? chat : twitch).api('eventsub/subscriptions', 'POST', {
     type, version, condition: filter, transport: { method: 'websocket', session_id: session }
   })
   await Promise.all([
-    register('channel.chat.message', { ...condition, user_id: broadcaster }),
+    register('channel.chat.message', { ...condition, user_id: sender }),
     ...(rewards ? [register('channel.channel_points_custom_reward_redemption.add', condition),
       register('channel.channel_points_custom_reward_redemption.update', condition),
       register('channel.channel_points_automatic_reward_redemption.add', condition, '2')] : [])
@@ -27,9 +27,11 @@ export function listen(onWelcome: (session: string) => Promise<void>, onChat: (e
   let replacement: WebSocket | undefined
   let delay = 1000
   let ready = false
+  let stopped = false
 
   /** Establish one session, watching both initial welcome and subsequent keepalives. */
   function connect(redirect?: string) {
+    if (stopped) return
     const socket = new WebSocket(redirect ?? 'wss://eventsub.wss.twitch.tv/ws')
     if (redirect) replacement = socket
     else current = socket
@@ -38,6 +40,7 @@ export function listen(onWelcome: (session: string) => Promise<void>, onChat: (e
     socket.onerror = () => socket.close()
     socket.onclose = () => {
       clearTimeout(watchdog)
+      if (stopped) return
       if (socket === replacement) {
         replacement = undefined
         if (current) return
@@ -51,6 +54,7 @@ export function listen(onWelcome: (session: string) => Promise<void>, onChat: (e
       delay = Math.min(60000, delay * 2)
     }
     socket.onmessage = async ({ data }) => {
+      if (stopped) return
       try {
         const { metadata, payload } = JSON.parse(data)
         const session: Session = payload.session
@@ -106,4 +110,9 @@ export function listen(onWelcome: (session: string) => Promise<void>, onChat: (e
     }
   }
   connect()
+  return function stopListening() {
+    stopped = true
+    current?.close()
+    replacement?.close()
+  }
 }

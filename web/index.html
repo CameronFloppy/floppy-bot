@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Floppy Bot</title>
   <link rel="stylesheet" href="/style.css">
+  <script src="/settings.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -17,10 +18,77 @@
       <button data-page="commands" aria-pressed="true">Commands</button>
       <button data-page="songs">Songs</button>
       <button data-page="rewards">Other rewards</button>
+      <button data-page="settings">Settings</button>
     </nav>
     <section class="heading"><div><h1>Commands</h1><p id="summary"></p></div><button id="create" class="primary">+ New command</button></section>
     <div id="error" role="alert"></div>
-    <div class="panel">
+<section id="settings" hidden>
+      <p id="mode"></p>
+      <p id="setupNotice" role="status"></p>
+      <p id="setupWarning" role="alert"></p>
+      <div class="setupGrid">
+        <section class="panel">
+          <h2>Twitch</h2>
+          <p id="identity"></p><small id="sender"></small>
+          <div class="connect">
+            <button type="button" class="primary" data-role="broadcaster" disabled>Sign in with Twitch</button>
+            <button type="button" data-role="bot" disabled>Connect separate bot</button>
+          </div>
+          <small>Connect your channel first. For a different chat name, sign into the bot account on Twitch before connecting it here.</small>
+          <details id="twitchApp">
+            <summary>Register your app</summary>
+            <p>Create a confidential app in the <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noreferrer">Twitch developer console</a>. Add this exact OAuth redirect URL.</p>
+            <code></code>
+            <form data-provider="twitch">
+              <label>Twitch client ID<input name="client" required autocomplete="off"></label>
+              <label>Twitch client secret<input name="secret" required type="password" autocomplete="new-password"></label>
+              <button>Save Twitch app</button>
+            </form>
+          </details>
+        </section>
+        <section class="panel">
+          <h2>Spotify</h2>
+          <p id="musicAccount"></p><small>Premium required for queueing</small>
+          <div class="connect"><button type="button" data-role="spotify" disabled>Sign in with Spotify</button></div>
+          <small>Private listening only. Exclude Spotify audio from your stream and recordings.</small>
+          <details id="spotifyApp">
+            <summary>Register your app</summary>
+            <p>Create a Web API app in the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">Spotify developer dashboard</a>. Add this exact redirect URI.</p>
+            <code></code>
+            <form data-provider="spotify">
+              <label>Spotify client ID<input name="client" required autocomplete="off"></label>
+              <label>Spotify client secret<input name="secret" required type="password" autocomplete="new-password"></label>
+              <button>Save Spotify app</button>
+            </form>
+          </details>
+        </section>
+      </div>
+      <form id="preferences" class="panel">
+        <div class="setupGrid">
+          <section>
+            <h2>Chat</h2>
+            <label class="check"><input name="separateBot" type="checkbox"> Reply as the separate bot</label>
+            <small>Connecting a separate bot enables this automatically. Turn it off to use the broadcaster instead.</small>
+            <label>Viewer cooldown (seconds)<input name="userCooldown" type="number" required min="0" max="3600"></label>
+            <label>Channel cooldown (seconds)<input name="globalCooldown" type="number" required min="2" max="3600"></label>
+          </section>
+          <section>
+            <h2>Channel Points &amp; songs</h2>
+            <label class="check"><input name="rewards" type="checkbox"> Monitor and manage rewards</label>
+            <small>Save before signing into Twitch to request reward access.</small>
+            <label>Song reward ID<input name="songReward" placeholder="Leave blank to disable requests" maxlength="100"></label>
+            <button type="button" id="chooseRewards" data-kind="rewards" data-field="songReward">Find eligible rewards</button>
+            <select hidden aria-label="Eligible rewards" id="rewardsPicker"></select>
+            <label>Spotify device name<input name="device" maxlength="128" placeholder="Streaming PC"></label>
+            <button type="button" id="chooseDevices" data-kind="devices" data-field="device">Find devices</button>
+            <select hidden aria-label="Available devices" id="devicesPicker"></select>
+            <label class="check"><input name="explicit" type="checkbox"> Allow explicit tracks</label>
+          </section>
+        </div>
+        <button class="primary">Save preferences</button>
+      </form>
+    </section>
+    <div class="panel" id="listing">
       <div class="filters">
         <input type="search" aria-label="Search entries" placeholder="Search commands">
         <select aria-label="Filter by status"></select>

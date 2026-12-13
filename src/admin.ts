@@ -1,3 +1,5 @@
+import { setupApi } from './setup-api.ts'
+import type { Settings } from './settings.ts'
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { timingSafeEqual } from 'node:crypto'
@@ -6,10 +8,10 @@ import type { History } from './history.ts'
 import type { Commands } from './chat.ts'
 
 /** Serve only the dashboard assets and authenticated, same-origin command edits. */
-export function dashboard(commands: Commands, history: History, password: string, channel: string, online: () => boolean, controls?: Controls) {
+export function dashboard(commands: Commands, history: History, password: string, online: () => boolean, settings: Settings, getControls: () => Controls | undefined = () => undefined) {
   if (password.length < 16) throw new Error('ADMIN_PASSWORD must be at least 16 characters')
   const expected = Buffer.from('Basic ' + Buffer.from('admin:' + password).toString('base64'))
-  const assets = new Map([['/', 'text/html'], ['/app.js', 'text/javascript'], ['/style.css', 'text/css']])
+  const assets = new Map([['/', 'text/html'], ['/app.js', 'text/javascript'], ['/settings.js', 'text/javascript'], ['/style.css', 'text/css']])
   return createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
@@ -20,6 +22,14 @@ export function dashboard(commands: Commands, history: History, password: string
       return
     }
     const path = req.url ?? ''
+    res.setHeader('Referrer-Policy', 'no-referrer')
+    if (path.startsWith('/api/setup') || path.startsWith('/auth/')) {
+      try { await setupApi(req, res, settings) }
+      catch { res.writeHead(500).end() }
+      return
+    }
+    const channel = settings.broadcaster?.identity.login ?? 'Offline'
+    const controls = getControls()
     const mime = assets.get(path)
     if (req.method === 'GET' && mime) {
       res.writeHead(200, { 'Content-Type': mime + '; charset=utf-8' })

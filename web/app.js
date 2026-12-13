@@ -1,7 +1,7 @@
 const $ = selector => document.querySelector(selector)
 const dialog = $('dialog')
-const search = $('input[type=search]')
-const filter = $('select')
+const search = $('#listing input[type=search]')
+const filter = $('#listing select')
 let page = 'commands'
 let state = { commands: [], songs: [], rewards: [] }
 let editing
@@ -126,6 +126,7 @@ function historyRow(item) {
 
 /** Apply the current filters and display the selected tab. */
 function render() {
+  if (page === 'settings') return
   const commands = page === 'commands'
   const items = state[page]
   $('#summary').textContent = commands
@@ -146,6 +147,14 @@ function selectPage(tab) {
   for (const button of document.querySelectorAll('nav button')) button.setAttribute('aria-pressed', tab === button)
   $('h1').textContent = tab.textContent
   $('#create').hidden = page !== 'commands'
+  $('#settings').hidden = page !== 'settings'
+  $('#listing').hidden = page === 'settings'
+  if (page === 'settings') {
+    $('#summary').textContent = 'Accounts and bot preferences'
+    openSettings()
+    return
+  }
+  history.replaceState(null, '', '/')
   search.value = ''
   search.placeholder = 'Search ' + tab.textContent.toLowerCase()
   filter.replaceChildren(new Option('All statuses', ''))
@@ -155,9 +164,9 @@ function selectPage(tab) {
   render()
 }
 
-$('form').onsubmit = async event => {
+$('dialog form').onsubmit = async event => {
   event.preventDefault()
-  const save = $('form .primary')
+  const save = $('dialog form .primary')
   save.disabled = true
   try {
     await load(editing ? 'PUT' : 'POST', editing?.name, {
@@ -176,6 +185,6 @@ $('#create').onclick = () => edit()
 $('#cancel').onclick = () => dialog.close()
 search.oninput = filter.onchange = render
 for (const tab of document.querySelectorAll('nav button')) tab.onclick = () => selectPage(tab)
-selectPage($('nav button'))
+selectPage(location.hash.startsWith('#settings') ? $('[data-page=settings]') : $('nav button'))
 load().catch(report)
 setInterval(() => load().catch(report), 10000)
