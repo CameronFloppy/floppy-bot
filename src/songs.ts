@@ -1,5 +1,9 @@
+import { videoId, appendVideo } from './youtube.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { HttpError, type Account } from './auth.ts'
+
+import { appleId, type AppleMusic } from './apple.ts'
+import type { Preferences } from './settings.ts'
 
 type Api = Pick<Account, 'api'>
 import type { History, Redemption } from './history.ts'
@@ -70,7 +74,7 @@ export class Redemptions {
     const row = this.db.prepare('SELECT outcome FROM requests WHERE id = ?').get(item.id)!
     if (row.outcome === 'REVIEW') {
       review?.()
-      console.warn('Check Spotify and resolve manually in Twitch:', item.id)
+      console.warn('Review song request manually:', item.id)
       return
     }
     if (row.outcome === 'DONE') return
@@ -79,9 +83,48 @@ export class Redemptions {
   }
 }
 
+type Music = Pick<Preferences, 'device' | 'explicit' | 'spotifyMode' | 'appleMode' | 'playlist' | 'youtubeMode' | 'youtubeList' | 'amazonMode' | 'defaultService'>
+
+/** Explicit links select one service. Free text uses the configured default when enabled. */
+export function songProvider(input: string, music: Music) {
+  if (videoId(input)) return music.youtubeMode !== 'off' ? 'youtube' : undefined
+  const url = URL.parse(input)
+  if (url && /^https:\/\/music\.amazon\.(com|ca|co\.uk|de|fr|it|es|co\.jp|com\.au|com\.br|in|com\.mx)$/.test(url.origin) &&
+    !url.username && !url.password && /^\/(albums|tracks)\/[a-z0-9]+/i.test(url.pathname)) {
+    return music.amazonMode !== 'off' ? 'amazon' : undefined
+  }
+  if (appleId(input)) return music.appleMode !== 'off' ? 'apple' : undefined
+  if (trackId(input)) return music.spotifyMode !== 'off' ? 'spotify' : undefined
+  if (!input || input.length > 250 || /https?:|spotify:/i.test(input)) return
+  const enabled = (['spotify', 'apple', 'youtube', 'amazon'] as const).filter(name => music[`${name}Mode`] !== 'off')
+  return enabled.find(name => name === music.defaultService) ?? enabled[0]
+}
+
+export function songHandler(music: Music, spotify: Api | undefined, apple: AppleMusic, history: History, active: () => boolean, youtube?: Api) {
+  return async (item: Redemption): Promise<Outcome> => {
+    const query = item.user_input.trim()
+    const provider = songProvider(query, music)
+    if (!provider) return 'CANCELED'
+    if (provider === 'amazon') return 'REVIEW'
+    if (provider === 'youtube') {
+      if (music.youtubeMode === 'manual' || !music.explicit || !youtube || !music.youtubeList) return 'REVIEW'
+      return appendVideo(youtube, query, music.youtubeList, label => history.match(item.id, 'YouTube · ' + label, null), active)
+    }
+    if (provider === 'apple') {
+      if (music.appleMode === 'manual') return 'REVIEW'
+      return apple.append(query, music.playlist, music.explicit, label => history.match(item.id, 'Apple Music · ' + label, null), active)
+    }
+    if (music.spotifyMode === 'manual' || !spotify || !music.device) return 'REVIEW'
+    return queueSong(spotify, music.device, query, track => {
+      const artists = track.artists.map(artist => artist.name).join(', ')
+      history.match(item.id, track.name + ' — ' + artists, track.uri.split(':')[2])
+    }, music.explicit, active)
+  }
+}
+
 /** Reconcile outstanding redemptions after disconnects and on EventSub notifications. */
-export function songWorker(history: History, twitch: Api, broadcaster: string, reward: string, spotify: Api, device: string, explicit: boolean, active: () => boolean) {
-  const journal = new Redemptions('data/requests.sqlite')
+export function songWorker(history: History, twitch: Api, broadcaster: string, reward: string, handle: ReturnType<typeof songHandler>, active: () => boolean, journalPath: string) {
+  const journal = new Redemptions(journalPath)
   const params = new URLSearchParams({ broadcaster_id: broadcaster, reward_id: reward })
   const endpoint = 'channel_points/custom_rewards/redemptions?' + params
   let running = false
@@ -100,10 +143,7 @@ export function songWorker(history: History, twitch: Api, broadcaster: string, r
         if (!active()) return
         try {
           history.record(item, true)
-          await journal.process(item, input => queueSong(spotify, device, input, track => {
-            const artists = track.artists.map(artist => artist.name).join(', ')
-            history.match(item.id, track.name + ' — ' + artists, track.uri.split(':')[2])
-          }, explicit, active), async status => {
+          await journal.process(item, () => handle(item), async status => {
             await twitch.api(endpoint + '&id=' + encodeURIComponent(item.id), 'PATCH', { status })
             history.status(item.id, status)
           }, () => history.status(item.id, 'REVIEW'))
@@ -117,4 +157,20 @@ export function songWorker(history: History, twitch: Api, broadcaster: string, r
       running = false
     }
   }
+}
+
+/** Generate trusted review links locally without navigating to arbitrary viewer URLs. */
+export function reviewLink(input: string, music: Music) {
+  const provider = songProvider(input, music)
+  const term = encodeURIComponent(input)
+  let reviewUrl
+  if (provider === 'spotify') reviewUrl = 'https://open.spotify.com/' + (trackId(input) ? 'track/' + trackId(input) : 'search/' + term)
+  if (provider === 'youtube') reviewUrl = 'https://music.youtube.com/' + (videoId(input) ? 'watch?v=' + videoId(input) : 'search?q=' + term)
+  if (provider === 'apple') reviewUrl = 'https://music.apple.com/' + (appleId(input) ? 'song/' + appleId(input) : 'us/search?term=' + term)
+  if (provider === 'amazon') {
+    const url = URL.parse(input)
+    reviewUrl = url?.searchParams.get('trackAsin') ? 'https://music.amazon.com/search/' + encodeURIComponent(url.searchParams.get('trackAsin')!) :
+      'https://music.amazon.com/search/' + term
+  }
+  return { provider, reviewUrl }
 }

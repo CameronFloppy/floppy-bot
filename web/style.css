@@ -91,3 +91,32 @@ input[type=checkbox]{accent-color:#885aff;width:18px;height:18px}
   nav button{font-size:13px}
   #settings .panel{padding:16px}
 }
+.welcome,.onboarding main{width:min(560px,92%);margin:6vh auto}
+.welcome .panel{padding:24px;margin:22px 0}
+.welcome code{display:block;padding:12px;background:#111119;margin:12px 0;overflow-wrap:anywhere;font-size:14px}
+.eyebrow{color:var(--accent);font-weight:700;letter-spacing:.04em;margin-bottom:10px}
+#intro{margin-bottom:18px}
+#skipSetup{margin-top:18px}
+.onboarding nav,.onboarding .heading,.onboarding #preferences,.onboarding #integrations,
+.onboarding #channelSetup+section,.onboarding #channelSetup>small,.onboarding #channelSetup>h2,
+.onboarding #identity,.onboarding #channelSetup:not(.registered) .connect,.onboarding [data-role=bot]{display:none}
+.onboarding #settings .setupGrid{display:block}
+.onboarding #settings #twitchApp{padding:0;border:0;margin:0}
+.onboarding #channelSetup:not(.registered) summary{display:none}
+.onboarding #channelSetup:not(.registered) details p{margin-top:0}
+#integrations button,.welcome button{margin-top:12px}
+#integrations .row{padding:12px 0;flex-wrap:wrap;overflow-wrap:anywhere}
+#integrations .row button{margin:0}
+#mappings,#actionMessage:not(:empty){margin-top:16px}
+#actionForm small{margin-top:8px}
+#services{border-top:1px solid var(--line);margin-top:20px;padding-top:20px}
+#serviceModes{gap:0 18px}
+#serviceModes label{margin-top:8px}
+#services select{display:block}
+#services small{margin:8px 0}
+#settings .wide{grid-column:1/-1}
+.onboarding #musicAccounts{display:none}
+.onboarding #settings #serviceModes{display:grid}
+.onboarding #twitchApp button{background:#7445e8;color:white;margin-top:8px}
+#settings #appleLink{display:block;margin-top:16px}
+#musicAccounts input[type=file]{font-size:13px}

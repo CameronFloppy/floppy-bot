@@ -25,7 +25,7 @@ async function load(method = 'GET', name = '', command) {
   if (!response.ok) throw new Error(data.error || 'Could not update dashboard')
   if (version !== revision) return
   $('#error').textContent = ''
-  $('#channel').textContent = data.channel === 'Offline' ? 'Preview' : '#' + data.channel
+  $('#channel').textContent = data.channel === 'Offline' ? 'No channel' : '#' + data.channel
   $('#status').textContent = data.online ? 'Connected' : 'Offline'
   $('#status').className = data.online ? 'live' : ''
   const changed = JSON.stringify(state[page]) !== JSON.stringify(data[page])
@@ -83,7 +83,8 @@ function historyRow(item) {
   const viewer = element('div', item.viewer, 'trigger')
   viewer.append(element('small', new Date(item.redeemed).toLocaleString()))
   const detail = element('div', item.song ? item.input || 'Empty request' : item.title, 'detail')
-  if (item.track) {
+  if (item.track && !item.spotifyId) detail.prepend(element('b', item.track), element('br'))
+  if (item.spotifyId) {
     const link = element('a', 'Spotify · ' + item.track)
     link.href = 'https://open.spotify.com/track/' + encodeURIComponent(item.spotifyId)
     link.target = '_blank'
@@ -91,7 +92,14 @@ function historyRow(item) {
     detail.prepend(link, element('br'))
   }
   detail.append(element('small', item.cost.toLocaleString() + ' points'))
-  const labels = { UNFULFILLED: 'Pending', FULFILLED: 'Fulfilled', CANCELED: 'Refunded', REVIEW: 'Check queue' }
+  if (item.reviewUrl && item.status === 'REVIEW') {
+    const link = element('a', 'Open in ' + serviceNames[item.provider])
+    link.href = item.reviewUrl
+    link.target = '_blank'
+    link.rel = 'noreferrer'
+    detail.append(element('br'), link)
+  }
+  const labels = { UNFULFILLED: 'Pending', FULFILLED: 'Fulfilled', CANCELED: 'Refunded', PROCESSING: 'Running', ACCEPTED: 'Awaiting Twitch', REVIEW: 'Check queue' }
   row.append(viewer, detail, element('span', labels[item.status] ?? item.status, 'badge ' + item.status.toLowerCase()))
   if (item.manageable) {
     const actions = element('div', '', 'actions')
@@ -114,7 +122,7 @@ function historyRow(item) {
       actions.append(button)
     }
     row.append(actions)
-  } else if (!item.song && item.status === 'UNFULFILLED' && state.online) {
+  } else if (!item.song && ['UNFULFILLED', 'REVIEW'].includes(item.status) && state.online) {
     const link = element('a', 'Manage in Twitch')
     link.href = 'https://www.twitch.tv/popout/' + encodeURIComponent(state.channel) + '/reward-queue'
     link.target = '_blank'
@@ -159,7 +167,7 @@ function selectPage(tab) {
   search.placeholder = 'Search ' + tab.textContent.toLowerCase()
   filter.replaceChildren(new Option('All statuses', ''))
   const options = page === 'commands' ? { Enabled: 'Enabled', Disabled: 'Disabled' } :
-    { UNFULFILLED: 'Pending', FULFILLED: 'Fulfilled', CANCELED: 'Refunded', REVIEW: 'Check queue' }
+    { UNFULFILLED: 'Pending', FULFILLED: 'Fulfilled', CANCELED: 'Refunded', PROCESSING: 'Running', ACCEPTED: 'Awaiting Twitch', REVIEW: 'Check queue' }
   for (const [value, label] of Object.entries(options)) filter.add(new Option(label, value))
   render()
 }
@@ -185,6 +193,13 @@ $('#create').onclick = () => edit()
 $('#cancel').onclick = () => dialog.close()
 search.oninput = filter.onchange = render
 for (const tab of document.querySelectorAll('nav button')) tab.onclick = () => selectPage(tab)
-selectPage(location.hash.startsWith('#settings') ? $('[data-page=settings]') : $('nav button'))
+async function initialize() {
+  try {
+    const data = await setupRequest()
+    onboarding = data.firstRun && !location.hash.startsWith('#settings')
+    selectPage(onboarding || location.hash.startsWith('#settings') ? $('[data-page=settings]') : $('nav button'))
+  } catch (error) { report(error) }
+}
+initialize()
 load().catch(report)
 setInterval(() => load().catch(report), 10000)

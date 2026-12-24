@@ -2,12 +2,15 @@ name: floppy-bot
 services:
   bot:
     build: .
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     restart: unless-stopped
     init: true
     read_only: true
     ports:
       - "127.0.0.1:8787:8787"
+      - "127.0.0.1:8788:8788"
     tmpfs:
       - /tmp
     volumes:

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 
-type Provider = 'twitch' | 'spotify'
+type Provider = 'twitch' | 'spotify' | 'youtube'
 type Token = { access_token: string, refresh_token: string, expires: number, authorizedAt?: number }
 export type Identity = { user_id: string, login: string, scopes: string[], client_id: string }
 
@@ -49,8 +49,10 @@ export class Account {
     this.provider = provider
     this.client = app?.client ?? setting(provider.toUpperCase() + '_CLIENT_ID')
     this.secret = app?.secret ?? setting(provider.toUpperCase() + '_CLIENT_SECRET')
-    this.endpoint = provider === 'twitch' ? 'https://id.twitch.tv/oauth2' : 'https://accounts.spotify.com'
-    this.scopes = provider === 'twitch' ? (rewards && !chatOnly ? [...twitchScopes, 'channel:manage:redemptions'] : twitchScopes) : ['user-read-playback-state', 'user-modify-playback-state']
+    this.endpoint = provider === 'youtube' ? 'https://accounts.google.com/o/oauth2/v2/auth' :
+      provider === 'twitch' ? 'https://id.twitch.tv/oauth2' : 'https://accounts.spotify.com'
+    this.scopes = provider === 'youtube' ? ['https://www.googleapis.com/auth/youtube.force-ssl'] :
+      provider === 'twitch' ? (rewards && !chatOnly ? [...twitchScopes, 'channel:manage:redemptions'] : twitchScopes) : ['user-read-playback-state', 'user-modify-playback-state']
     this.file = directory + '/' + provider + (chatOnly ? '-bot' : '') + '.json'
     mkdirSync(directory, { recursive: true, mode: 0o700 })
   }
@@ -84,13 +86,15 @@ export class Account {
   async requestToken(fields: Record<string, string>): Promise<Token> {
     const headers = new Headers()
     const body = new URLSearchParams(fields)
-    if (this.provider === 'twitch') {
+    if (this.provider !== 'spotify') {
       body.set('client_id', this.client)
       body.set('client_secret', this.secret)
     } else {
       headers.set('Authorization', 'Basic ' + Buffer.from(this.client + ':' + this.secret).toString('base64'))
     }
-    const result = await request(this.endpoint + (this.provider === 'spotify' ? '/api/token' : '/token'),
+    const url = this.provider === 'youtube' ? 'https://oauth2.googleapis.com/token' :
+      this.endpoint + (this.provider === 'spotify' ? '/api/token' : '/token')
+    const result = await request(url,
       { method: 'POST', headers, body })
     const token = { access_token: result.access_token, refresh_token: result.refresh_token || fields.refresh_token,
       expires: Date.now() + result.expires_in * 1000,
@@ -130,7 +134,7 @@ export class Account {
   /** Only retry an explicit authentication rejection, never an uncertain write. */
   async api(path: string, method = 'GET', data?: object) {
     const twitch = this.provider === 'twitch'
-    const url = (twitch ? 'https://api.twitch.tv/helix/' : 'https://api.spotify.com/v1/') + path
+    const url = (this.provider === 'youtube' ? 'https://www.googleapis.com/youtube/v3/' : twitch ? 'https://api.twitch.tv/helix/' : 'https://api.spotify.com/v1/') + path
     const send = (token: string) => {
       const headers = new Headers({ Authorization: 'Bearer ' + token })
       if (twitch) headers.set('Client-Id', this.client)
