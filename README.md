@@ -1,105 +1,185 @@
 # Floppy Bot
 
-A single-channel Twitch bot and private dashboard for a home server. Node.js runs the TypeScript directly and uses built-in WebSocket, fetch, HTTP and SQLite support. The browser UI uses plain JavaScript. No runtime npm dependencies, public callback, streaming PC agent or additional database service are required.
+Floppy Bot manages one Twitch channel, chat commands and Channel Point requests. Run it in a **Windows or macOS window** while you stream, or use **Docker Compose** on an always-on server. Use one live instance per channel to avoid duplicate chat replies, playlist additions and OBS actions.
 
-The broadcaster chooses the channel and grants reward permissions. Reply as the broadcaster or connect a second Twitch account for chat. Floppy Bot does not store a chat transcript.
+[Desktop](#desktop-setup) · [Server](#server-setup) · [Twitch](#connect-twitch) · [Rewards](#channel-point-rewards) · [Music](#song-requests) · [Home Assistant](#home-assistant-and-webhooks) · [OBS](#obs-studio) · [Builds](#development-and-github-actions)
 
-Each installation needs its own Twitch application and, optionally, a Spotify application. Only the initial administrator password needs to be set in .env. Use **Settings** for provider credentials, browser sign-in, account selection, cooldowns, reward access, the song reward, playback device and explicit-track filter.
+**Development disclosure**
 
-## Try the dashboard without Twitch
+Development was AI-assisted. No AI-generated media was used in this version of Floppy Bot. The logo is [Twitch’s original `:)` emote](https://static-cdn.jtvnw.net/emoticons/v2/1/static/dark/3.0), bundled unchanged for offline use.
 
-Install Docker with the Compose plugin. From the project directory on the host, copy the template **only if .env is missing**. Set ADMIN_PASSWORD to a unique, password-manager-generated password of 16 or more ASCII characters. Single-quote the value in .env if it contains special characters.
+## Desktop setup
+
+1. Download the ZIP for your computer from [GitHub Releases](https://github.com/CameronFloppy/floppy-bot/releases). For development builds, see [GitHub Actions and local builds](#development-and-github-actions). The packages include Node. You don't need to install Node or Docker to use a ZIP.
+2. Extract the entire archive. Use the matching package below.
+3. Launch **Floppy Bot** and follow [Connect Twitch](#connect-twitch). The app opens a dedicated window and uses your default browser for provider sign-in. Return to the app when the browser prompts you.
+4. Keep the window open while using the bot. Closing the app stops it. Reopen it to resume with your saved accounts. Starting a configured bot can process outstanding song requests immediately.
+
+| Computer | Package | Launch |
+| --- | --- | --- |
+| Windows x64 | `Floppy-Bot-win32-x64.zip` | Run `Floppy Bot.exe` next to `webview.node`. Install Microsoft's [WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) if missing. |
+| Mac with Apple silicon | `Floppy-Bot-darwin-arm64.zip` | Move `Floppy Bot.app` into Applications and open it. |
+| Intel Mac | `Floppy-Bot-darwin-x64.zip` | Move `Floppy Bot.app` into Applications and open it. |
+
+These are private development builds. Windows packages lack a publisher signature. Mac builds use ad-hoc signing and have no Apple notarization. Your OS may block downloaded builds. Only run builds from a trusted source. You can build from reviewed source locally.
+
+The desktop app uses a private session for the window. No admin password or configuration file is needed. Port 8787 must be free on the desktop. Close any SSH tunnel forwarding that port before starting. Apple Music sign-in also needs port 8788.
+
+## Server setup
+
+Use a recent Docker Compose v2 or newer with optional env file support. Run commands in the project directory. No `.env` is needed for new installations. The dashboard binds to loopback and is intended for one trusted administrator.
+
+### Preview first
+
+Check that host ports 8787 and 8788 are available. Build the image and open a preview with the persistent `bot-data` volume.
 
 ```sh
-test -f .env || (umask 077 && cp .env.example .env)
 docker compose config -q
 docker compose build
 docker compose run --rm --service-ports bot dashboard
 ```
 
-If Docker runs on another computer, open an SSH tunnel from your desktop. Substitute your SSH username and host. Leave the tunnel open while using the dashboard. Skip this step when running Docker locally.
+Preview saves settings and sign-ins, supports read-only discovery and keeps chat, fulfillment, reward creation and automatic actions offline. Leave this terminal open. Skip preview if you are ready to [run live](#run-live).
+
+### Open the dashboard
+
+If the server is remote, run this on your computer and keep the tunnel open. Substitute your SSH login and server name. The second forward is for Apple Music sign-in.
 
 ```sh
-ssh -N -L 127.0.0.1:8787:127.0.0.1:8787 user@server
+ssh -N -L 127.0.0.1:8787:127.0.0.1:8787 -L 127.0.0.1:8788:127.0.0.1:8788 user@server
 ```
 
-Open [Settings](http://localhost:8787/#settings) and sign in as **admin** with ADMIN_PASSWORD. Basic authentication relies on the SSH tunnel for encryption. Keep the port on loopback. Stop preview with Ctrl+C before starting the full bot. The Compose preview and live service use the same named volume. Other Docker projects and standalone test containers with their own volumes retain independent settings. Preview supports real account authorization and read-only device and reward discovery. It never connects to chat, queues tracks or fulfills rewards. Only the full bot maintains the Twitch health check.
+1. Open [Floppy Bot](http://localhost:8787/) in your computer's browser. Keep both ports private. HTTP Basic authentication relies on the SSH tunnel for encryption.
+2. On a new server, obtain a single-use setup code in a second interactive terminal on the server. **During preview**, run `docker compose run --rm bot setup-code`. **With a live service**, run `docker compose exec bot node src/main.ts setup-code`. A new code replaces the previous one and expires after ten minutes.
+3. Enter the code and create a unique password of 16–128 printable ASCII characters without spaces. Save it in your password manager. The server stores a salted password verifier in the volume.
+4. When the browser prompts, sign in as **admin** with that password. If `ADMIN_PASSWORD` is already configured in `.env`, use that password instead. Existing installations skip password creation.
+5. Follow [Connect Twitch](#connect-twitch). Stop preview with Ctrl+C before starting live mode. Never run preview and live processes on the same data at once.
 
-- **Commands** supports creating, editing, renaming, disabling and deleting custom replies. Use `{user}` for the viewer's login. Built-ins can be disabled. Try `!help`, `!ping`, `!botuptime` or `!sr` when songs are configured. Default cooldowns are 10 seconds per viewer and 2 seconds channel-wide. Set the viewer cooldown to zero to disable it. The channel minimum is two seconds.
-- **Songs** shows each query, matched track when available, viewer, cost, time and status. Fulfilled means accepted into the queue. Playback is not verified.
-- **Other rewards** shows custom and automatic Channel Points redemptions. Fulfill or refund pending rewards created by this Twitch application. Manage externally created rewards through Twitch. Built-in Channel Points events are shown as fulfilled. Bits Power-ups aren't tracked.
+### Run live
 
-Each history tab displays the latest 100 observed entries and refreshes every 10 seconds. The database keeps older rows until manually archived. The bot retains viewer names, song inputs and matches, and reward details. Other reward text inputs are discarded. History starts when monitoring begins. Twitch does not replay missed events. The bot also queries outstanding requests for its configured song reward every minute and on fresh connections.
-
-## Connect Twitch
-
-1. Open [Settings](http://localhost:8787/#settings). If your channel supports Channel Points, select **Monitor and manage rewards** and **Save preferences** before authorization.
-2. In the [Twitch developer console](https://dev.twitch.tv/console/apps), register a confidential application. Use the exact redirect URL `http://localhost:8787/auth/twitch/callback`.
-3. Under **Twitch → Register your app**, enter the client ID and secret, then select **Save Twitch app**. Always use your own application. Never paste credentials, codes or callback links into chat or issues.
-4. Select **Sign in with Twitch** and authorize your broadcaster account on Twitch. Check the channel and reply identity after you return to Settings.
-5. Optionally, switch accounts on twitch.tv in the same browser before selecting **Connect separate bot**. Choose a different account. The bot login only requests chat access. Clear **Reply as the separate bot** and save to use the broadcaster again. When a selected bot account needs authorization, replies pause instead of silently switching senders.
-
-Twitch grants user:read:chat and user:write:chat. Enabling rewards also requires channel:manage:redemptions on the broadcaster. If you enable that later, sign in as the broadcaster again. Live mode applies changes automatically. Commands and redemption history belong to this installation. Use a separate project and volume for an unrelated channel.
-
-### Optional manual rewards
-
-[Twitch allows only the creating app to update a redemption](https://dev.twitch.tv/docs/api/reference/channel-points). The first command lists your channel's custom rewards. The second creates a real, enabled 250-point reward. Run it only if wanted. Restart the bot after creating rewards to refresh the manageable list.
+Start only when you are ready for chat replies, automations and processing pending song requests. To start directly without preview, run these commands and then [open the dashboard](#open-the-dashboard).
 
 ```sh
-docker compose run --rm bot rewards
-docker compose run --rm bot create-manual 250 "Stretch break"
-```
-
-## Optional Spotify requests
-
-Spotify Premium is required. [Spotify's queue API policy](https://developer.spotify.com/documentation/web-api/reference/add-to-queue) prohibits broadcasting Spotify content and synchronizing it with video. Use this for private listening only. Exclude Spotify audio from stream and recording outputs. For on-stream music use a source and license that permit broadcasting.
-
-1. Open [Settings using the loopback IP](http://127.0.0.1:8787/#settings). The browser may prompt for the dashboard password again. Spotify requires the numeric address for HTTP loopback redirects.
-2. Register a Web API app in the [Spotify developer dashboard](https://developer.spotify.com/dashboard). Use `http://127.0.0.1:8787/auth/spotify/callback` exactly. Enter your client ID and secret under **Spotify → Register your app**, save, then select **Sign in with Spotify**. The app requests user-read-playback-state and user-modify-playback-state.
-3. Play something on the desired device. Select **Find devices**, choose its unique active name and save. The bot never transfers playback. Leave **Allow explicit tracks** off to reject explicit or unrated tracks.
-4. Select **Find eligible rewards** to choose an app-owned reward requiring text input and manual fulfillment. If none exists, stop the Compose bot or preview before running the following command against the same volume. It creates a real 500-point Song Request reward with a 60-second cooldown. Run it once only when ready.
-
-```sh
-docker compose run --rm bot create-reward 500
-```
-
-5. Return to Settings, pick the new reward or paste the printed ID, then select **Save preferences**. In live mode this may start processing pending requests immediately. Clear the ID and save to disable automation.
-
-Viewers can paste an open.spotify.com track link, Spotify track URI, or artist and title. Text searches take the first match. Invalid requests, missing devices, unavailable tracks and rejected writes trigger a refund. If the write may have succeeded, **Check queue** means inspect Spotify before fulfilling or refunding manually. A durable journal prevents repeat queue attempts for the same redemption. Successful Spotify writes with failed Twitch updates retry only the Twitch action.
-
-## Saved sessions and self-hosting
-
-The named volume stores settings, application credentials, OAuth grants and SQLite files. Reusing that volume keeps accounts connected across container replacement and restarts. Tokens are stored as private files on the host volume, unencrypted at rest. Protect the host, volume and backups. Do not share .env, data, volumes or application credentials.
-
-- [Twitch confidential app renewals](https://dev.twitch.tv/docs/authentication/refresh-tokens/) normally keep working until access is revoked or invalidated. The bot validates at startup and every 55 minutes.
-- [Spotify refresh tokens](https://developer.spotify.com/documentation/web-api/tutorials/refreshing-tokens) have a 180-day lifetime from authorization. Settings shows a renewal date for new sign-ins. Sign in again before that date. Refreshing access tokens never extends the original grant.
-- Temporary provider errors during session checks retry automatically. Reopen Settings for current account status. Reauthorize if a provider rejects the grant. To revoke access use the provider's connected apps page.
-- Optional TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET or SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in .env override app credentials for the corresponding service. Other .env settings provide initial defaults until preferences are saved in the GUI. The administrator password and network binding remain server-managed.
-- The legacy CLI still supports auth-twitch and auth-spotify with redirects `http://localhost:17563/callback` and `http://127.0.0.1:17563/callback`. Only register these extra redirects if using the CLI. Stop other processes using the same volume before running CLI authorization or reward commands.
-
-## Start, verify and roll back
-
-After configuring the accounts and approving deployment, run these on the server. Keep one instance running per channel. Startup can immediately process existing pending song requests.
-
-```sh
-docker compose config -q
 docker compose up -d --build
 docker compose ps
 docker compose logs --tail=50 bot
 ```
 
-Verify EventSub connected, test !ping in chat and check the dashboard. Try one low-cost reward and verify both the queue and Twitch status. Health reflects recent EventSub traffic, including keepalives. Watch for Spotify errors independently. Recreate the container after .env changes. Use the dashboard for account switches while running.
+After Twitch connects, look for **Connected**, send `!ping` in chat and expect **Pong!**. The container health check reports recent Twitch EventSub traffic. It can remain unhealthy while waiting for setup or a channel. It does not monitor external apps. Stop the service with `docker compose stop bot`.
 
-For rollback, stop the bot with `docker compose stop bot`, restore the previous code and .env, rebuild and start. Preserve the named bot-data volume. Before upgrades back up the stopped volume and .env securely. They contain OAuth tokens and private data. Never use `docker compose down -v` to update. Disable live rewards in Twitch if leaving the bot offline.
+## Connect Twitch
 
-## Development
+1. Register a **confidential** application in the [Twitch developer console](https://dev.twitch.tv/console/apps). Each installation uses its own application. Enter the exact redirect URL shown below.
+2. On the welcome screen, enter your client ID and secret and select **Save Twitch app**. The bot keeps them in its private data folder.
+3. If your channel supports Channel Points, check **Enable Channel Points and reward actions**. Choose any music services you want or leave them off. Select **Sign in with Twitch** and approve the broadcaster account. Live mode starts after authorization. Check the account shown in **Settings**.
+4. Optional separate chat account — switch Twitch accounts in the same browser and select **Connect separate bot**. To return to the broadcaster, clear **Reply as the separate bot** and save. If the selected bot loses authorization, chat pauses.
+5. To enable rewards later, select **Monitor and manage rewards**, save and sign in as the broadcaster again. Chat uses `user:read:chat` and `user:write:chat`. Rewards add `channel:manage:redemptions` on the broadcaster.
 
-Use Node 24.12+ with native TypeScript support. Run `npm ci`, `npm run check` and `npm test`. For a local preview run `node --env-file=.env src/main.ts dashboard`. Local runs store data in ./data independently of Docker. GitHub Actions checks types, runs tests and builds the image.
+| Provider | Exact OAuth redirect URL |
+| --- | --- |
+| Twitch | `http://localhost:8787/auth/twitch/callback` |
+| Spotify | `http://127.0.0.1:8787/auth/spotify/callback` |
+| Google / YouTube | `http://localhost:8787/auth/youtube/callback` |
 
-## Sharing the project
+For a server, begin authorization on the matching hostname. Spotify uses the numeric loopback address. You may need to sign into the dashboard again. Use the same browser profile from start to finish and finish one sign-in at a time.
 
-Share only reviewed source files. Each user should create their own private .env from .env.example and register their own apps. The dashboard is intended for one trusted administrator on localhost or an SSH tunnel. Keep it off the public internet. Choose a license and include it in the repository before distributing this project as open source.
+**Commands** lets you add, rename, switch off and delete custom replies. Use `{user}` for the viewer's login. Built-ins include `!help`, `!ping`, `!botuptime` and `!sr` when songs are enabled. Default cooldowns are 10 seconds per viewer and 2 seconds across the channel. Set the viewer value to 0 to disable it.
 
-## Contributing
+## Channel Point rewards
 
-Start each feature on its own branch from an up-to-date main. For example, use `git switch -c feature/chat-aliases` for a new feature or `git switch -c fix/device-selection` for a bug fix. Run the development checks and open a pull request into main. Include what changed, how you tested it and any setup changes. Keep credentials and local data out of commits.
+**Settings → Reward actions → Create a Twitch reward this app can fulfill** is available in live mode after granting reward access. Enter a title and point cost. For a song reward, check **Song request** to require text input and a 60-second cooldown. Confirm the channel and select **Create on Twitch** only when ready. This immediately creates an enabled reward. If the response is uncertain, check Twitch before trying again.
+
+- Assign one action per reward. Use **Find custom rewards** to see the queue behavior, or leave a reward unassigned for manual handling. A selected song reward is reserved for music.
+- **Auto-fulfill** means the bot can mark a successful action fulfilled, removing it from the Twitch queue. Only the [Twitch application that created a reward](https://dev.twitch.tv/docs/api/reference/channel-points) can change its redemption status. **Resolve in Twitch** rewards still trigger actions but require manual resolution there. **Skips queue** rewards are already fulfilled by Twitch.
+- A successful HTTP response, acknowledged OBS action, Spotify queue write or playlist insertion counts as acceptance. A webhook response cannot verify what a downstream automation did. Uncertain writes, failed integrations and manual requests need review. Check the destination before fulfilling or refunding. Replayed Twitch events never intentionally repeat an external action.
+- **Songs** and **Other rewards** show the latest 100 entries, refreshed every 10 seconds. History remains after fulfillment. **Fulfill** and **Refund** are available for eligible pending requests. Automatic Channel Point events appear as fulfilled. Twitch does not replay missed events. Song requests also reconcile on connect and once per minute.
+
+## Song requests
+
+Choose **Off**, **Manual review** or the supported automatic mode for each service under **Settings → Song requests**. Save preferences first to reveal the relevant connection forms. Manual review needs no music account. In **Songs**, inspect the request, open the music service if wanted and select **Fulfill** or **Refund**. Check for a prior write before acting on any **Check queue** entry.
+
+| Service | Manual input | Automatic destination |
+| --- | --- | --- |
+| Spotify | Track link or Spotify track URI | Active Spotify Premium device queue |
+| Apple Music | Song link or album link containing `?i=TRACK_ID` | Editable Apple Music library playlist |
+| YouTube Music | Music or standard YouTube watch link, or `youtu.be` link | YouTube playlist through YouTube Data API v3 |
+| Amazon Music | Full Amazon Music album or track link | Manual only. [Amazon's developer API](https://developer.amazon.com/docs/music/API_web_overview_v2.html) requires closed-beta approval. |
+
+You can mix modes. A recognized link selects its service. Artist and title text uses **Default for artist and title requests**. One request goes to one service. Automatic searches take the first match. Unsupported links and invalid searches can be refunded. A playlist addition does not start playback. Keep listening private and exclude music from broadcasts and recordings. Review the [Spotify queue policy](https://developer.spotify.com/documentation/web-api/reference/add-to-queue).
+
+**Finish setup after connecting the services below.** Use **Find eligible rewards** to pick an app-owned text reward with queueing enabled. Save preferences. This can process pending requests immediately. Clear **Song reward ID** and save to stop song processing. The journal records an attempt before writing to a service. If a song write succeeds but Twitch is unavailable, only the Twitch status update is retried.
+
+### Spotify
+
+1. In the [Spotify developer dashboard](https://developer.spotify.com/dashboard), create a Web API app with the numeric redirect above. Enter the app ID and secret in Settings and sign in with Spotify.
+2. Start playback on the desired device and select **Find devices**. Choose its unique active name and save. Floppy Bot never transfers playback. Unavailable devices and rejected requests can result in refunds.
+3. Keep **Allow explicit tracks** off to reject explicit or unrated Spotify results. Renew the connection by the date shown in Settings.
+
+### Apple Music
+
+1. For automatic additions, use an Apple Music subscription and [Apple Developer](https://developer.apple.com/account/) access. Register a Media Services ID, configure a MusicKit key and securely retain the downloaded `.p8` file. See Apple's [developer token guide](https://developer.apple.com/documentation/applemusicapi/generating-developer-tokens).
+2. Under **Apple Music**, enter the Team ID and Key ID, choose the key file and select **Connect Apple Music**. The bot uses the key to sign tokens and does not save the key. On a server, follow the sign-in link. Allow the Apple pop-up and authorize in the browser within ten minutes.
+3. Create a playlist in your library, choose **Find Apple Music playlists**, select the editable playlist and save. The bot uses Apple's [playlist API](https://developer.apple.com/documentation/applemusicapi/add-tracks-to-a-library-playlist). Repeat sign-in by the renewal date or if access is revoked.
+
+### YouTube Music
+
+1. In [Google Cloud](https://console.cloud.google.com/apis/credentials), enable YouTube Data API v3, configure the consent screen and add your account as a test user if necessary. Create a **Web application** OAuth client with the Google redirect above.
+2. Save its ID and secret in Settings. Sign in with Google and grant playlist access. Create a regular playlist in YouTube, choose **Find YouTube playlists**, select it and save.
+3. The [YouTube playlist API](https://developers.google.com/youtube/data/docs/playlistItems/insert) adds public music-category videos. Availability in YouTube Music varies. YouTube has no reliable clean-lyrics flag, so automatic requests stay in review unless **Allow explicit tracks** is enabled. This preference affects all services.
+
+## Home Assistant and webhooks
+
+1. Create an automation in Home Assistant with a [Webhook trigger](https://www.home-assistant.io/triggers/webhook/). Use an unpredictable ID, keep local-only access enabled and allow POST. Choose a safe action such as flashing a light. Avoid actions that affect safety or security.
+2. In **Settings → Reward actions**, select **Find custom rewards**, choose a reward and **Send a webhook**. Paste the complete URL, for example `http://homeassistant.local:8123/api/webhook/YOUR_RANDOM_ID`. Use an address reachable from the bot or container. For other services use their JSON webhook URL. Keep the URL secret.
+3. Select **Save action**. New redemptions send one JSON POST with `redemption_id`, `reward_id`, `title`, `cost` and `redeemed_at`. Use `trigger.json.title` in Home Assistant. No viewer input is sent. Only HTTP 2xx counts as success. The bot rejects redirects and does not retry a timeout.
+
+## OBS Studio
+
+1. In OBS, open **Tools → WebSocket Server Settings**. Enable the server and authentication. Keep it on a trusted private network. See the [OBS WebSocket protocol](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md).
+2. Select **Settings → Reward actions → Connect OBS Studio**. The default is `ws://127.0.0.1:4455` for a desktop bot on the OBS computer. For Docker or a different computer, use the private address of the OBS machine. Enter the password and select **Test and save OBS connection**.
+3. Find a reward, choose an action and **Load from OBS**. Select an existing scene or source. Choose **Save action**. Verify the target in OBS before enabling viewer access.
+
+| Action | Behavior |
+| --- | --- |
+| Show an OBS source temporarily | Choose a hidden source and a duration of 1–300 seconds. The bot shows it and then hides it. Already visible or overlapping requests need review. If connectivity is lost, check visibility manually. |
+| Restart OBS media | Restart an existing media or VLC input. Configure the source to be visible in your scene. |
+| Switch OBS program scene | Immediately change the live program scene. It stays selected until another switch. |
+
+## Storage, upgrades and troubleshooting
+
+| Installation | Private data |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\Floppy Bot` |
+| macOS | `~/Library/Application Support/Floppy Bot` |
+| Docker Compose | Named volume `bot-data` at `/app/data` |
+| Node server from source | `./data` |
+
+Settings, app credentials, grants, webhook URLs, OBS credentials, commands and redemption history persist locally. Secrets other than the admin password verifier are stored unencrypted. Protect your account, files and backups. Never share tokens, private keys, sign-in links, callback URLs, data directories or `.env`. The bot keeps redemption details and viewer names but no chat transcript.
+
+- Back up the stopped app's data and any `.env` before an upgrade. Replace the desktop package or rebuild the Compose image, keeping the same data. To roll back, stop the app, restore the previous package or source and its matching backup, then restart. Avoid restoring an old journal over newer redemptions. Never use `docker compose down -v` to update.
+- If sign-in fails, verify the exact callback, port availability, SSH forwards and browser profile. Refresh expired grants in Settings. Revoke access through the provider. A failed action may already have taken effect. Check the queue, playlist, automation history or OBS scene first.
+- Existing `.env` values remain supported. `ADMIN_PASSWORD` overrides the saved verifier. Complete provider client ID and secret pairs override dashboard credentials. Behavioral variables supply defaults until saved in the UI. See `.env.example`. To recover a lost server password, securely set a unique `ADMIN_PASSWORD` of at least 16 characters in `.env` and recreate only the bot container.
+- Legacy server commands remain available. Stop other processes using the volume before running `docker compose run --rm bot rewards`, `devices`, `auth-twitch` or `auth-spotify`. CLI authorization uses `http://localhost:17563/callback` for Twitch and `http://127.0.0.1:17563/callback` for Spotify. The CLI actions `create-manual 250 "Stretch break"` and `create-reward 500` create real rewards.
+
+## Development and GitHub Actions
+
+Use Node 24.12+ for the server and Node 26 for desktop builds. The server runs TypeScript directly. Desktop packaging uses esbuild, [Node single executable applications](https://nodejs.org/api/single-executable-applications.html) and [WebviewJS](https://webview.js.org/getting-started/installation/) with the system WebView2 or WebKit engine.
+
+```sh
+npm ci
+npm run check
+npm test
+node src/main.ts dashboard
+```
+
+For a new local preview, run `node src/main.ts setup-code` in a second terminal in the same directory. The optional `node --env-file=.env src/main.ts dashboard` loads legacy settings. Preview uses separate data from Docker. On Windows or macOS, `npm run desktop` starts the live desktop app. Use `npm run build:desktop` to build for that computer in `dist/`.
+
+The **Check and build** workflow runs on pushes, pull requests and manual dispatch. Linux checks types, browser scripts, tests, Compose configurations and the Docker image build. Native jobs package Windows x64 and both Mac architectures. They launch the bundled app with a disposable offline profile and check that first-run setup renders. Download the matching ZIP from the workflow run's **Artifacts** within 14 days. The workflow does not deploy the server or push container images.
+
+### Publish a version
+
+1. Start a feature or fix branch from the latest `master`. When preparing a release, run `npm version patch --no-git-tag-version` or substitute `minor` or `major`. Include both `package.json` and `package-lock.json` in the pull request. Leave tag creation to the workflow.
+2. Merge the reviewed change into `master`. On a push to the default branch, Actions compares the package version before and after the entire push. Pull requests, feature branches, manual runs and unchanged versions only run checks and builds.
+3. After the Linux checks and all three native builds pass, Actions creates a tag such as `v0.2.0` at the tested commit and publishes a GitHub Release with generated notes and the three ZIPs. A version such as `0.2.0-rc.1` produces a prerelease. Existing tags are left untouched.
+
+If a build fails, fix it and rerun the original workflow when appropriate. If publication stops after creating a tag or draft, inspect the release and its assets before retrying. Review licensing and platform signing requirements before distributing builds outside the project.

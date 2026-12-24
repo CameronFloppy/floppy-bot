@@ -1,18 +1,128 @@
-name: Check
-on: [push, pull_request]
+name: Check and build
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect a version change across the entire default-branch push
+        id: version
+        if: github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch && !github.event.created
+        env:
+          BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          previous=$(git show "$BEFORE:package.json" | jq -er '.version')
+          version=$(jq -er '.version' package.json)
+          if [[ "$version" == "$previous" ]]; then
+            echo "Version unchanged. Skipping release."
+            exit 0
+          fi
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Expected a semantic version in package.json."
+            exit 1
+          fi
+          git check-ref-format "refs/tags/v$version"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: node --check web/app.js && node --check web/settings.js
+      - run: for script in web/*.js desktop/*.mjs; do node --check "$script"; done
       - run: npm test
-      - run: cp .env.example .env && docker compose config -q && docker compose build
+      - name: Validate fresh and configured server builds
+        run: |
+          docker compose config -q
+          cp .env.example .env
+          docker compose config -q
+          docker compose build
+
+  desktop:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            target: win32-x64
+          - os: macos-15
+            target: darwin-arm64
+          - os: macos-15-intel
+            target: darwin-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build:desktop
+      - name: Test and package Windows app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $app = Start-Process -FilePath "dist/win32-x64/Floppy Bot.exe" -ArgumentList "--smoke-test" -PassThru -Wait
+          if ($app.ExitCode -ne 0) { throw "Desktop setup check failed" }
+          Compress-Archive -Path dist/win32-x64/* -DestinationPath Floppy-Bot-win32-x64.zip
+      - name: Verify, test and package macOS app
+        if: runner.os == 'macOS'
+        working-directory: dist/${{ matrix.target }}
+        run: |
+          codesign --verify --deep --strict "Floppy Bot.app"
+          "./Floppy Bot.app/Contents/MacOS/Floppy Bot" --smoke-test
+          ditto -c -k --sequesterRsrc . "../../Floppy-Bot-${{ matrix.target }}.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Floppy-Bot-${{ matrix.target }}
+          path: Floppy-Bot-${{ matrix.target }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: [check, desktop]
+    if: github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch && needs.check.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ needs.check.outputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: Floppy-Bot-*.zip
+          path: packages
+          merge-multiple: true
+          skip-decompress: true
+      - name: Publish the tested packages with generated release notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          refs=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$TAG" <<< "$refs"; then
+            echo "$TAG already exists. Skipping release."
+            exit 0
+          fi
+          assets=(packages/Floppy-Bot-{win32-x64,darwin-arm64,darwin-x64}.zip)
+          for asset in "${assets[@]}"; do
+            unzip -tq "$asset"
+          done
+          flags=()
+          if [[ "${TAG%%+*}" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Floppy Bot $TAG" \
+            --generate-notes "${flags[@]}" "${assets[@]}"
