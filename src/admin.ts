@@ -1,30 +1,30 @@
+import { reviewLink } from './songs.ts'
 import { setupApi } from './setup-api.ts'
 import type { Settings } from './settings.ts'
 import { createServer } from 'node:http'
-import { readFileSync } from 'node:fs'
-import { timingSafeEqual } from 'node:crypto'
+import { asset } from './assets.ts'
+import type { Access } from './access.ts'
+import type { DesktopAccess } from './desktop-access.ts'
 import type { Controls } from './rewards.ts'
 import type { History } from './history.ts'
 import type { Commands } from './chat.ts'
 
 /** Serve only the dashboard assets and authenticated, same-origin command edits. */
-export function dashboard(commands: Commands, history: History, password: string, online: () => boolean, settings: Settings, getControls: () => Controls | undefined = () => undefined) {
-  if (password.length < 16) throw new Error('ADMIN_PASSWORD must be at least 16 characters')
-  const expected = Buffer.from('Basic ' + Buffer.from('admin:' + password).toString('base64'))
-  const assets = new Map([['/', 'text/html'], ['/app.js', 'text/javascript'], ['/settings.js', 'text/javascript'], ['/style.css', 'text/css']])
+export function dashboard(commands: Commands, history: History, authorize: Access, online: () => boolean, settings: Settings, getControls: () => Controls | undefined = () => undefined, desktop?: DesktopAccess) {
+  const assets = new Map([
+    ['/', 'text/html'], ['/app.js', 'text/javascript'], ['/integrations.js', 'text/javascript'],
+    ['/settings.js', 'text/javascript'], ['/style.css', 'text/css'], ['/twitch-smile.png', 'image/png']
+  ])
   return createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
     res.setHeader('X-Content-Type-Options', 'nosniff')
-    const auth = Buffer.from(req.headers.authorization ?? '')
-    if (auth.length !== expected.length || !timingSafeEqual(auth, expected)) {
-      res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Floppy Bot", charset="UTF-8"' }).end()
-      return
-    }
-    const path = req.url ?? ''
     res.setHeader('Referrer-Policy', 'no-referrer')
+    try { if (!await authorize(req, res)) return }
+    catch { res.writeHead(500).end(); return }
+    const path = req.url ?? ''
     if (path.startsWith('/api/setup') || path.startsWith('/auth/')) {
-      try { await setupApi(req, res, settings) }
+      try { await setupApi(req, res, settings, desktop) }
       catch { res.writeHead(500).end() }
       return
     }
@@ -32,8 +32,8 @@ export function dashboard(commands: Commands, history: History, password: string
     const controls = getControls()
     const mime = assets.get(path)
     if (req.method === 'GET' && mime) {
-      res.writeHead(200, { 'Content-Type': mime + '; charset=utf-8' })
-      res.end(readFileSync('web' + (path === '/' ? '/index.html' : path)))
+      res.writeHead(200, { 'Content-Type': mime.startsWith('text/') ? mime + '; charset=utf-8' : mime })
+      res.end(asset(path === '/' ? '/index.html' : path))
       return
     }
     res.setHeader('Content-Type', 'application/json')
@@ -62,7 +62,8 @@ export function dashboard(commands: Commands, history: History, password: string
         else return void res.writeHead(405).end()
       }
       const entries = (songs: boolean) => history.recent(songs).map(row => ({
-        ...row, manageable: controls?.canManage(String(row.rewardId)) &&
+        ...row, ...(songs && row.status === 'REVIEW' ? reviewLink(String(row.input).trim(), settings.preferences) : {}),
+        manageable: controls?.canManage(String(row.rewardId)) &&
           (row.status === 'REVIEW' || (!songs && row.status === 'UNFULFILLED'))
       }))
       res.end(JSON.stringify({ channel, online: online(), commands: commands.list(), songs: entries(true), rewards: entries(false) }))

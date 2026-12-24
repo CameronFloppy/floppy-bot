@@ -3,11 +3,11 @@ import { createChatHandler, type Commands } from './chat.ts'
 import type { History } from './history.ts'
 import { listen, subscribe } from './events.ts'
 import { rewardControls, type Controls } from './rewards.ts'
-import { songWorker } from './songs.ts'
+import { songWorker, songHandler } from './songs.ts'
 import type { Settings } from './settings.ts'
 
 /** Keep the UI available while accounts are missing or being replaced. */
-export function runtime(settings: Settings, history: History, commands: Commands) {
+export function runtime(settings: Settings, history: History, commands: Commands, container = false) {
   const reply = createChatHandler(commands, Date.now(), () => settings.preferences)
   let generation = 0
   let heartbeat = 0
@@ -18,8 +18,9 @@ export function runtime(settings: Settings, history: History, commands: Commands
 
   /** Restart only affected Twitch sessions, keeping the dashboard and command database open. */
   async function connect(force = false) {
-    const { rewards, songReward, device, explicit, separateBot } = settings.preferences
-    const config = JSON.stringify({ rewards, songReward, device, explicit, separateBot })
+    const { userCooldown, globalCooldown, ...connection } = settings.preferences
+    const config = JSON.stringify(connection)
+    const { rewards, songReward, device, spotifyMode, appleMode, youtubeMode, amazonMode, playlist, youtubeList } = connection
     if (!force && config === lastConfig) return
     lastConfig = config
     const version = ++generation
@@ -28,7 +29,7 @@ export function runtime(settings: Settings, history: History, commands: Commands
     heartbeat = 0
     controls = undefined
     commands.songsEnabled = false
-    const { broadcaster, chat, spotify } = settings
+    const { broadcaster, chat, spotify, youtube } = settings
     if (settings.preview || !broadcaster || !chat) return
     const enabled = rewards && broadcaster.identity.scopes.includes('channel:manage:redemptions')
     const { account: twitch, identity: { user_id } } = broadcaster
@@ -40,9 +41,15 @@ export function runtime(settings: Settings, history: History, commands: Commands
         const manager = await rewardControls(twitch, history, user_id)
         if (version !== generation) return
         controls = manager
-        if (songReward && device && spotify) {
+        void manager.fulfillAccepted()
+        const spotifyReady = spotifyMode === 'manual' || (spotifyMode === 'auto' && device && spotify)
+        const appleReady = appleMode === 'manual' || (appleMode === 'auto' && playlist && settings.apple.grant)
+        const youtubeReady = youtubeMode === 'manual' || (youtubeMode === 'auto' && youtubeList && youtube)
+        if (songReward && (spotifyReady || appleReady || youtubeReady || amazonMode === 'manual')) {
           if (!manager.canQueue(songReward)) throw new Error('Choose an eligible song reward.')
-          sync = songWorker(history, twitch, user_id, songReward, spotify, device, explicit, () => generation === version)
+          const active = () => generation === version
+          const handle = songHandler(settings.preferences, spotify, settings.apple, history, active, youtube)
+          sync = songWorker(history, twitch, user_id, songReward, handle, active, settings.directory + '/requests.sqlite')
           commands.songsEnabled = true
           timer = setInterval(sync, 60000)
         }
@@ -60,20 +67,28 @@ export function runtime(settings: Settings, history: History, commands: Commands
       if (!message) return
       const result = await chat.account.api('chat/messages', 'POST', { broadcaster_id: user_id, sender_id: sender, message })
       if (!result.data[0].is_sent) console.warn('Twitch dropped reply:', result.data[0].drop_reason?.code)
-    }, event => {
-      if (version !== generation) return
-      history.record(event, event.reward.id === songReward)
-      if (event.reward.id === songReward) void sync?.()
+    }, (event, added) => {
+      if (version !== generation || !controls) return
+      if (event.reward.id === songReward) {
+        history.record(event, true)
+        void sync?.()
+      } else {
+        void settings.integrations.redeem(history, event, added, controls)
+          .catch(() => console.warn('Could not record redemption.'))
+      }
     }, () => {
       if (version === generation && Date.now() - heartbeat > 5000) {
         heartbeat = Date.now()
-        writeFileSync('/tmp/floppy-heartbeat', String(heartbeat))
+        if (container) writeFileSync('/tmp/floppy-heartbeat', String(heartbeat))
       }
     })
   }
 
   // A single scheduler handles Twitch's hourly validation, Spotify renewal and outage recovery.
-  setInterval(() => { void settings.maintain() }, 60000)
+  setInterval(() => {
+    void settings.maintain()
+    void controls?.fulfillAccepted()
+  }, 60000)
   settings.onChange = (force = false) => { void connect(force) }
   void connect(true)
   return { online: () => Date.now() - heartbeat < 60000, controls: () => controls }

@@ -9,10 +9,14 @@
   "scripts": {
     "start": "node src/main.ts",
     "test": "node --test test/*.test.ts",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "desktop": "node desktop/main.ts",
+    "build:desktop": "node desktop/build.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "@webviewjs/webview": "0.6.0",
+    "esbuild": "0.28.2",
     "typescript": "^7.0.2"
   }
 }

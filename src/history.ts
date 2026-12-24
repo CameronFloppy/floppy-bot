@@ -19,15 +19,19 @@ export class History {
 
   /** Never let a delayed add notification overwrite a terminal status. */
   record(item: Redemption, song: boolean) {
-    this.db.prepare(`INSERT INTO history (id,rewardId,song,viewer,input,redeemed,title,cost,status)
-      VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET status=excluded.status
-      WHERE excluded.status IN ('FULFILLED','CANCELED')`).run(
+    const inserted = this.db.prepare(`INSERT OR IGNORE INTO history (id,rewardId,song,viewer,input,redeemed,title,cost,status)
+      VALUES (?,?,?,?,?,?,?,?,?)`).run(
       item.id, item.reward.id, Number(song), item.user_name, song ? item.user_input : '', item.redeemed_at,
       item.reward.title, item.reward.cost, item.status.toUpperCase())
+    const status = item.status.toUpperCase()
+    if (!inserted.changes && (status === 'FULFILLED' || status === 'CANCELED')) {
+      this.db.prepare('UPDATE history SET status=? WHERE id=?').run(status, item.id)
+    }
+    return Boolean(inserted.changes)
   }
 
   /** Save the matching song separately from the viewer's original query. */
-  match(id: string, title: string, spotifyId: string) {
+  match(id: string, title: string, spotifyId: string | null) {
     this.db.prepare('UPDATE history SET track=?, spotifyId=? WHERE id=?').run(title, spotifyId, id)
   }
 
@@ -39,6 +43,11 @@ export class History {
   /** Do not race automatic song fulfillment or reopen completed requests. */
   pending(id: string) {
     return this.db.prepare("SELECT rewardId FROM history WHERE id=? AND ((song=0 AND status='UNFULFILLED') OR status='REVIEW')").get(id)
+  }
+
+  /** Keep accepted actions separate from manual requests during Twitch outages. */
+  accepted() {
+    return this.db.prepare("SELECT id,rewardId FROM history WHERE song=0 AND status='ACCEPTED'").all()
   }
 
   /** Limit dashboard payloads to the latest 100 entries per view. */

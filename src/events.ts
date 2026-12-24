@@ -21,7 +21,7 @@ export async function subscribe(twitch: Pick<Account, 'api'>, session: string, b
 
 /** Keep the old socket alive until Twitch welcomes its replacement. Rebuild lost sessions with backoff. */
 export function listen(onWelcome: (session: string) => Promise<void>, onChat: (event: Chat) => Promise<void>,
-  onReward: (event: Reward) => void, healthy: () => void) {
+  onReward: (event: Reward, added: boolean) => void, healthy: () => void) {
   const seen = new Map<string, number>()
   let current: WebSocket | undefined
   let replacement: WebSocket | undefined
@@ -94,11 +94,11 @@ export function listen(onWelcome: (session: string) => Promise<void>, onChat: (e
             if (metadata.subscription_type === 'channel.chat.message') {
               void onChat(payload.event).catch(error => console.error('Chat reply failed:', error.message))
             } else if (metadata.subscription_type.startsWith('channel.channel_points_custom_reward_redemption.')) {
-              onReward(payload.event)
+              onReward(payload.event, metadata.subscription_type.endsWith('.add'))
             } else if (metadata.subscription_type === 'channel.channel_points_automatic_reward_redemption.add') {
               const { id, user_name, redeemed_at, reward } = payload.event
               onReward({ id, user_name, redeemed_at, user_input: '', status: 'FULFILLED',
-                reward: { id: 'auto:' + reward.type, title: reward.type.replaceAll('_', ' '), cost: reward.channel_points } })
+                reward: { id: 'auto:' + reward.type, title: reward.type.replaceAll('_', ' '), cost: reward.channel_points } }, false)
             }
           }
         }

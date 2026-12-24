@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Set up Floppy Bot</title>
+  <link rel="icon" type="image/png" href="/twitch-smile.png">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/initialize.js" defer></script>
+</head>
+<body>
+  <main class="wrap welcome">
+    <p class="eyebrow"><img src="/twitch-smile.png" width="24" height="18" alt=""> Floppy Bot · Server setup</p>
+    <h1>Create your admin password</h1>
+    <p>Protect this dashboard before connecting your accounts.</p>
+    <form class="panel">
+      <p>Run this in the project folder on your server. The code is valid for 10 minutes.</p>
+      <code>docker compose exec bot node src/main.ts setup-code</code>
+      <details><summary>Running a Compose preview?</summary><code>docker compose run --rm bot setup-code</code></details>
+      <details><summary>Running without Docker?</summary><code>node src/main.ts setup-code</code></details>
+      <label>Setup code<input name="code" required autocomplete="one-time-code" maxlength="16" pattern="[0-9a-f]{16}"></label>
+      <label>Admin password<input name="password" required type="password" autocomplete="new-password" minlength="16" maxlength="128" pattern="[!-~]{16,128}"></label>
+      <small>Use 16–128 printable ASCII characters without spaces. Save it in your password manager.</small>
+      <label>Confirm password<input name="confirm" required type="password" autocomplete="new-password"></label>
+      <p role="alert"></p>
+      <button class="primary">Create password</button>
+    </form>
+    <p>When prompted, sign in as <strong>admin</strong> with your new password.</p>
+    <footer>Development was AI-assisted. No AI-generated media was used in this version of Floppy Bot.</footer>
+  </main>
+</body>
+</html>

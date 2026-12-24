@@ -4,13 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Floppy Bot</title>
+  <link rel="icon" type="image/png" href="/twitch-smile.png">
   <link rel="stylesheet" href="/style.css">
   <script src="/settings.js" defer></script>
+  <script src="/integrations.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
   <header><div class="wrap top">
-    <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="#8059ff" d="M5 1H26L35 10V31Q35 35 31 35H5Q1 35 1 31V5Q1 1 5 1"/><path fill="#fff" d="M10 1H24V10H10ZM7 30V17H29V30Z"/><path stroke="#241a3a" stroke-width="3" d="M13 21V26M23 21V26M20 3V8"/></svg>
+    <img src="/twitch-smile.png" width="36" height="27" alt="">
     <strong>Floppy Bot</strong><span id="channel"></span><span id="status">Connecting</span>
   </div></header>
   <main class="wrap">
@@ -22,14 +24,21 @@
     </nav>
     <section class="heading"><div><h1>Commands</h1><p id="summary"></p></div><button id="create" class="primary">+ New command</button></section>
     <div id="error" role="alert"></div>
-<section id="settings" hidden>
+    <section id="settings" hidden>
+      <section id="intro" hidden>
+        <p class="eyebrow" id="step"></p>
+        <h1 id="welcomeTitle"></h1>
+        <p id="welcomeHelp"></p>
+      </section>
       <p id="mode"></p>
       <p id="setupNotice" role="status"></p>
       <p id="setupWarning" role="alert"></p>
       <div class="setupGrid">
-        <section class="panel">
+        <section class="panel" id="channelSetup">
           <h2>Twitch</h2>
           <p id="identity"></p><small id="sender"></small>
+          <label class="check" id="firstRewards" hidden><input type="checkbox"> Enable Channel Points and reward actions</label>
+          <div id="firstMusic"></div>
           <div class="connect">
             <button type="button" class="primary" data-role="broadcaster" disabled>Sign in with Twitch</button>
             <button type="button" data-role="bot" disabled>Connect separate bot</button>
@@ -46,7 +55,7 @@
             </form>
           </details>
         </section>
-        <section class="panel">
+        <section class="panel" id="spotifyPanel">
           <h2>Spotify</h2>
           <p id="musicAccount"></p><small>Premium required for queueing</small>
           <div class="connect"><button type="button" data-role="spotify" disabled>Sign in with Spotify</button></div>
@@ -63,6 +72,39 @@
           </details>
         </section>
       </div>
+      <div class="setupGrid" id="musicAccounts">
+        <section class="panel" id="applePanel">
+          <h2>Apple Music</h2>
+          <p id="appleAccount"></p>
+          <details id="appleApp">
+            <summary>Connect or renew Apple Music</summary>
+            <p>Create a Media Services ID and MusicKit key in the <a href="https://developer.apple.com/account/" target="_blank" rel="noreferrer">Apple Developer portal</a>. The bot uses the key once to sign tokens. Keep your key file private.</p>
+            <form id="appleForm">
+              <label>Team ID<input name="team" maxlength="10" required></label>
+              <label>Key ID<input name="kid" maxlength="10" required></label>
+              <label>MusicKit key<input type="file" name="key" accept=".p8" required></label>
+              <button>Connect Apple Music</button>
+            </form>
+          </details>
+          <a id="appleLink" hidden target="_blank" rel="noreferrer">Continue to Apple Music sign-in</a>
+        </section>
+        <section class="panel" id="youtubePanel">
+          <h2>YouTube Music</h2>
+          <p id="youtubeAccount"></p>
+          <div class="connect"><button type="button" data-role="youtube" disabled>Sign in with Google</button></div>
+          <details id="youtubeApp">
+            <summary>Register your app</summary>
+            <p>Enable YouTube Data API v3 and create a Web application OAuth client in <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Google Cloud</a>. Add this exact redirect URI.</p>
+            <code></code>
+            <form data-provider="youtube">
+              <label>Client ID<input name="client" required autocomplete="off"></label>
+              <label>Client secret<input name="secret" type="password" required autocomplete="new-password"></label>
+              <button>Save YouTube app</button>
+            </form>
+          </details>
+        </section>
+      </div>
+      <button id="skipSetup" hidden>Explore the dashboard</button>
       <form id="preferences" class="panel">
         <div class="setupGrid">
           <section>
@@ -79,14 +121,95 @@
             <label>Song reward ID<input name="songReward" placeholder="Leave blank to disable requests" maxlength="100"></label>
             <button type="button" id="chooseRewards" data-kind="rewards" data-field="songReward">Find eligible rewards</button>
             <select hidden aria-label="Eligible rewards" id="rewardsPicker"></select>
+            <div id="spotifyTarget">
             <label>Spotify device name<input name="device" maxlength="128" placeholder="Streaming PC"></label>
             <button type="button" id="chooseDevices" data-kind="devices" data-field="device">Find devices</button>
             <select hidden aria-label="Available devices" id="devicesPicker"></select>
+            </div>
+            <div id="appleTarget">
+              <label>Apple Music playlist ID<input name="playlist"></label>
+              <button type="button" id="choosePlaylists" data-kind="playlists" data-field="playlist">Find Apple Music playlists</button>
+              <select hidden aria-label="Apple Music playlists" id="playlistsPicker"></select>
+            </div>
+            <div id="youtubeTarget">
+              <label>YouTube playlist ID<input name="youtubeList"></label>
+              <button type="button" id="chooseYoutube" data-kind="youtubeLists" data-field="youtubeList">Find YouTube playlists</button>
+              <select hidden aria-label="YouTube playlists" id="youtubeListsPicker"></select>
+              <small>YouTube has no reliable explicit lyrics flag. Requests go to review unless explicit tracks are allowed.</small>
+            </div>
             <label class="check"><input name="explicit" type="checkbox"> Allow explicit tracks</label>
+          </section>
+        </div>
+        <div id="serviceSlot">
+          <section id="services">
+            <h2>Song requests</h2>
+            <small>Enable any combination. Manual review needs no music account. Save your choices before connecting automatic services. Keep music off your stream.</small>
+            <div class="setupGrid" id="serviceModes"></div>
+            <label>Default for artist and title requests<select name="defaultService"></select></label>
+            <small id="musicGuide"></small>
           </section>
         </div>
         <button class="primary">Save preferences</button>
       </form>
+      <section class="panel" id="integrations">
+        <h2>Reward actions</h2>
+        <p>Send a webhook or control OBS when someone redeems a custom reward. Each reward has one action.</p>
+        <div id="mappings"></div>
+        <details id="newReward" hidden>
+          <summary>Create a Twitch reward this app can fulfill</summary>
+          <form id="rewardForm">
+            <div class="setupGrid">
+              <label>Reward title<input name="title" required maxlength="45"></label>
+              <label>Point cost<input name="cost" type="number" required min="1" max="1000000000"></label>
+            </div>
+            <label class="check"><input name="song" type="checkbox"> Song request with viewer input and a 60-second cooldown</label>
+            <label class="check"><input name="confirm" type="checkbox" required><span id="confirmChannel"></span></label>
+            <button>Create on Twitch</button>
+          </form>
+        </details>
+        <details id="obsSetup">
+          <summary>Connect OBS Studio</summary>
+          <p>Enable the WebSocket server under Tools → WebSocket Server Settings in OBS. Use the OBS computer’s private address if it runs elsewhere.</p>
+          <form id="obsForm">
+            <div class="setupGrid">
+              <label>WebSocket address<input name="address" type="url" value="ws://127.0.0.1:4455" required></label>
+              <label>WebSocket password<input name="password" type="password" autocomplete="new-password"></label>
+            </div>
+            <button>Test and save OBS connection</button>
+          </form>
+        </details>
+        <form id="actionForm">
+          <div class="setupGrid">
+            <div>
+              <label for="actionReward">Channel Point reward</label>
+              <button id="findActions" type="button">Find custom rewards</button>
+              <select id="actionReward" name="reward" required><option value="">Choose a reward</option></select>
+              <small id="queueInfo"></small>
+            </div>
+            <label>Action
+              <select name="kind">
+                <option value="webhook">Send a webhook</option>
+                <option value="show">Show an OBS source temporarily</option>
+                <option value="media">Restart OBS media</option>
+                <option value="scene">Switch OBS program scene</option>
+              </select>
+            </label>
+          </div>
+          <div id="webhookFields">
+            <label>Webhook URL<input name="url" type="password" maxlength="2048" autocomplete="new-password" required></label>
+            <small>For Home Assistant, paste the full URL of a local Webhook trigger that accepts POST. A successful response counts as acceptance. Use only trusted endpoints and safe actions.</small>
+          </div>
+          <div id="obsFields" hidden>
+            <button id="findTargets" type="button">Load from OBS</button>
+            <label>Scene<select name="scene"></select></label>
+            <label>Source<select name="source"></select></label>
+            <label>Show for (seconds)<input name="seconds" type="number" value="5" min="1" max="300"></label>
+            <small id="obsHelp"></small>
+          </div>
+          <button class="primary">Save action</button>
+        </form>
+        <p role="status" id="actionMessage"></p>
+      </section>
     </section>
     <div class="panel" id="listing">
       <div class="filters">
@@ -95,7 +218,7 @@
       </div>
       <div id="rows"></div>
     </div>
-    <footer>Floppy Bot &nbsp; / &nbsp; Private dashboard</footer>
+    <footer>Floppy Bot · Private dashboard<br>Development was AI-assisted. No AI-generated media was used in this version of Floppy Bot.</footer>
   </main>
   <dialog aria-labelledby="title">
     <form>

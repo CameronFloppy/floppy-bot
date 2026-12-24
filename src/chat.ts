@@ -15,7 +15,7 @@ export class Commands {
   constructor(path: string, songsEnabled: boolean) {
     this.db = new DatabaseSync(path)
     this.songsEnabled = songsEnabled
-    this.builtins.set('!sr', 'Redeem Song Request with a Spotify track link or artist and title. Private listening only.')
+    this.builtins.set('!sr', 'Redeem Song Request with a supported track link or artist and title. Private listening only.')
     this.db.exec('CREATE TABLE IF NOT EXISTS commands (name TEXT PRIMARY KEY, response TEXT NOT NULL, enabled INTEGER NOT NULL)')
     for (const [name, response] of this.builtins) {
       this.db.prepare('INSERT INTO commands VALUES (?, ?, 1) ON CONFLICT(name) DO UPDATE SET response=excluded.response').run(name, response)
