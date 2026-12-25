@@ -115,6 +115,17 @@ test('recover automatically after a connection failure without replacing a linke
   assert.equal(restored.status().message, '')
 })
 
+test('saving one settings tab preserves preferences from other tabs across restarts', t => {
+  const { settings, dir } = fixture(t)
+  settings.update({ rewards: true })
+  settings.update({ appleMode: 'auto', defaultService: 'apple', songReward: 'song-id' })
+  settings.update({ playlist: 'library.playlist' })
+  const before = settings.preferences
+  settings.update({ userCooldown: 30, globalCooldown: 5 })
+  assert.throws(() => settings.update({ globalCooldown: 0 }))
+  assert.deepEqual(new Settings(true, dir).preferences, { ...before, userCooldown: 30, globalCooldown: 5 })
+})
+
 test('settings validate cooldowns and change command timing immediately', t => {
   const { settings } = fixture(t)
   const reply = createChatHandler(new Commands(':memory:', false), 0, () => settings.preferences)

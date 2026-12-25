@@ -6,8 +6,10 @@
   <title>Floppy Bot</title>
   <link rel="icon" type="image/png" href="/twitch-smile.png">
   <link rel="stylesheet" href="/style.css">
+  <script src="/help.js" defer></script>
   <script src="/settings.js" defer></script>
   <script src="/integrations.js" defer></script>
+  <script src="/updates.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -22,194 +24,271 @@
       <button data-page="rewards">Other rewards</button>
       <button data-page="settings">Settings</button>
     </nav>
-    <section class="heading"><div><h1>Commands</h1><p id="summary"></p></div><button id="create" class="primary">+ New command</button></section>
+    <button id="updateBanner" hidden></button>
+    <section class="heading">
+      <div><h1>Commands</h1><p id="summary"></p></div>
+      <div class="actions">
+        <button class="guideButton" id="pageHelp" aria-haspopup="dialog">How it works</button>
+        <button id="create" class="primary">+ New command</button>
+      </div>
+    </section>
     <div id="error" role="alert"></div>
     <section id="settings" hidden>
       <section id="intro" hidden>
         <p class="eyebrow" id="step"></p>
         <h1 id="welcomeTitle"></h1>
         <p id="welcomeHelp"></p>
+        <button type="button" id="welcomeGuide" class="guideButton" aria-haspopup="dialog">Setup guide</button>
       </section>
       <p id="mode"></p>
-      <p id="setupNotice" role="status"></p>
       <p id="setupWarning" role="alert"></p>
-      <div class="setupGrid">
-        <section class="panel" id="channelSetup">
-          <h2>Twitch</h2>
-          <p id="identity"></p><small id="sender"></small>
-          <label class="check" id="firstRewards" hidden><input type="checkbox"> Enable Channel Points and reward actions</label>
-          <div id="firstMusic"></div>
-          <div class="connect">
-            <button type="button" class="primary" data-role="broadcaster" disabled>Sign in with Twitch</button>
-            <button type="button" data-role="bot" disabled>Connect separate bot</button>
-          </div>
-          <small>Connect your channel first. For a different chat name, sign into the bot account on Twitch before connecting it here.</small>
-          <details id="twitchApp">
-            <summary>Register your app</summary>
-            <p>Create a confidential app in the <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noreferrer">Twitch developer console</a>. Add this exact OAuth redirect URL.</p>
-            <code></code>
-            <form data-provider="twitch">
-              <label>Twitch client ID<input name="client" required autocomplete="off"></label>
-              <label>Twitch client secret<input name="secret" required type="password" autocomplete="new-password"></label>
-              <button>Save Twitch app</button>
-            </form>
-          </details>
-        </section>
-        <section class="panel" id="spotifyPanel">
-          <h2>Spotify</h2>
-          <p id="musicAccount"></p><small>Premium required for queueing</small>
-          <div class="connect"><button type="button" data-role="spotify" disabled>Sign in with Spotify</button></div>
-          <small>Private listening only. Exclude Spotify audio from your stream and recordings.</small>
-          <details id="spotifyApp">
-            <summary>Register your app</summary>
-            <p>Create a Web API app in the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">Spotify developer dashboard</a>. Add this exact redirect URI.</p>
-            <code></code>
-            <form data-provider="spotify">
-              <label>Spotify client ID<input name="client" required autocomplete="off"></label>
-              <label>Spotify client secret<input name="secret" required type="password" autocomplete="new-password"></label>
-              <button>Save Spotify app</button>
-            </form>
-          </details>
-        </section>
-      </div>
-      <div class="setupGrid" id="musicAccounts">
-        <section class="panel" id="applePanel">
-          <h2>Apple Music</h2>
-          <p id="appleAccount"></p>
-          <details id="appleApp">
-            <summary>Connect or renew Apple Music</summary>
-            <p>Create a Media Services ID and MusicKit key in the <a href="https://developer.apple.com/account/" target="_blank" rel="noreferrer">Apple Developer portal</a>. The bot uses the key once to sign tokens. Keep your key file private.</p>
-            <form id="appleForm">
-              <label>Team ID<input name="team" maxlength="10" required></label>
-              <label>Key ID<input name="kid" maxlength="10" required></label>
-              <label>MusicKit key<input type="file" name="key" accept=".p8" required></label>
-              <button>Connect Apple Music</button>
-            </form>
-          </details>
-          <a id="appleLink" hidden target="_blank" rel="noreferrer">Continue to Apple Music sign-in</a>
-        </section>
-        <section class="panel" id="youtubePanel">
-          <h2>YouTube Music</h2>
-          <p id="youtubeAccount"></p>
-          <div class="connect"><button type="button" data-role="youtube" disabled>Sign in with Google</button></div>
-          <details id="youtubeApp">
-            <summary>Register your app</summary>
-            <p>Enable YouTube Data API v3 and create a Web application OAuth client in <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Google Cloud</a>. Add this exact redirect URI.</p>
-            <code></code>
-            <form data-provider="youtube">
-              <label>Client ID<input name="client" required autocomplete="off"></label>
-              <label>Client secret<input name="secret" type="password" required autocomplete="new-password"></label>
-              <button>Save YouTube app</button>
-            </form>
-          </details>
-        </section>
-      </div>
-      <button id="skipSetup" hidden>Explore the dashboard</button>
-      <form id="preferences" class="panel">
-        <div class="setupGrid">
-          <section>
-            <h2>Chat</h2>
-            <label class="check"><input name="separateBot" type="checkbox"> Reply as the separate bot</label>
-            <small>Connecting a separate bot enables this automatically. Turn it off to use the broadcaster instead.</small>
-            <label>Viewer cooldown (seconds)<input name="userCooldown" type="number" required min="0" max="3600"></label>
-            <label>Channel cooldown (seconds)<input name="globalCooldown" type="number" required min="2" max="3600"></label>
-          </section>
-          <section>
-            <h2>Channel Points &amp; songs</h2>
-            <label class="check"><input name="rewards" type="checkbox"> Monitor and manage rewards</label>
-            <small>Save before signing into Twitch to request reward access.</small>
-            <label>Song reward ID<input name="songReward" placeholder="Leave blank to disable requests" maxlength="100"></label>
-            <button type="button" id="chooseRewards" data-kind="rewards" data-field="songReward">Find eligible rewards</button>
-            <select hidden aria-label="Eligible rewards" id="rewardsPicker"></select>
-            <div id="spotifyTarget">
-            <label>Spotify device name<input name="device" maxlength="128" placeholder="Streaming PC"></label>
-            <button type="button" id="chooseDevices" data-kind="devices" data-field="device">Find devices</button>
-            <select hidden aria-label="Available devices" id="devicesPicker"></select>
+      <div class="settingsLayout">
+        <div id="settingsTabs" role="tablist" aria-label="Settings" aria-orientation="vertical"></div>
+        <select id="settingsMenu" aria-label="Settings section"></select>
+        <div class="settingsContent">
+          <p id="setupNotice" role="status"></p>
+          <section id="channelPanel" data-group="Channel" class="panel" hidden>
+            <div class="panelTitle"><h2>Twitch channel</h2><span class="required">Required</span></div>
+            <p class="channelHelp">For chat commands, all you need is your broadcaster account.</p>
+            <p id="identity"></p><small id="sender"></small>
+            <label class="check" id="firstRewards" hidden><input type="checkbox"> Enable Channel Points and reward actions (optional)</label>
+            <div id="firstMusic"></div>
+            <details id="twitchApp">
+              <summary>Register your app</summary>
+              <p>Create a confidential app in the <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noreferrer">Twitch developer console</a>. Add this exact OAuth redirect URL.</p>
+              <code data-copy="redirect address"></code>
+              <form data-provider="twitch">
+                <label>Twitch client ID<input name="client" required autocomplete="off"></label>
+                <label>Twitch client secret<input name="secret" required type="password" autocomplete="new-password"></label>
+                <button>Save Twitch app</button>
+              </form>
+            </details>
+            <div class="connect">
+              <button type="button" class="primary" data-role="broadcaster" disabled>Sign in with Twitch</button>
             </div>
-            <div id="appleTarget">
+          </section>
+          <section id="chatPanel" data-group="Channel" class="panel" hidden>
+            <div class="panelTitle"><h2>Chat cooldowns</h2><span>Optional</span></div>
+            <p>Limit how often viewers can use chat commands. These limits are shared across all commands.</p>
+            <form class="preferences">
+              <div class="setupGrid">
+                <label>Viewer cooldown (seconds)<input name="userCooldown" type="number" required min="0" max="3600"><small>Set to 0 to turn off the per-viewer limit.</small></label>
+                <label>Channel cooldown (seconds)<input name="globalCooldown" type="number" required min="2" max="3600"><small>At least 2 seconds between uses across chat.</small></label>
+              </div>
+              <button class="primary">Save cooldowns</button>
+            </form>
+          </section>
+          <section id="defaultsPanel" data-group="Channel" class="panel" hidden>
+            <div class="panelTitle"><h2>Built-in commands</h2></div>
+            <p>Restore deleted built-ins and turn them back on. Custom commands and existing switches stay unchanged.</p>
+            <p class="hint" id="missingDefaults" role="status"></p>
+            <div class="connect"><button type="button" id="restoreDefaults" disabled>Restore defaults</button></div>
+            <small>The !sr command appears only when song requests are active.</small>
+          </section>
+          <section id="botPanel" data-group="Channel" class="panel" hidden>
+            <div class="panelTitle"><h2>Bot account</h2><span>Optional</span></div>
+            <p>Replies use your channel name by default. To use a different name, sign in to the second account on Twitch before connecting it here.</p>
+            <p class="hint" id="botHelp"></p>
+            <div class="connect"><button type="button" data-role="bot" disabled>Connect separate bot</button></div>
+            <form class="preferences divider" id="senderSettings">
+              <label class="check"><input name="separateBot" type="checkbox"> Reply as the separate bot</label>
+              <small>Connecting a bot turns this on. Clear it to reply as the broadcaster again.</small>
+              <button class="primary">Save chat identity</button>
+            </form>
+          </section>
+          <section id="pointsPanel" data-group="Rewards" class="panel" hidden>
+            <div class="panelTitle"><h2>Channel Points</h2><span>Optional</span></div>
+            <p>Enable song requests, webhooks, OBS or manual reward management.</p>
+            <form class="preferences">
+              <label class="check"><input name="rewards" type="checkbox"> Monitor and manage rewards</label>
+              <small>After enabling, save and sign in again under Twitch channel to grant access.</small>
+              <button class="primary">Save Channel Points</button>
+            </form>
+            <p class="hint" id="rewardHelp"></p>
+            <details id="newReward" hidden>
+              <summary>Create a Twitch reward this app can fulfill</summary>
+              <form id="rewardForm">
+                <div class="setupGrid">
+                  <label>Reward title<input name="title" required maxlength="45"></label>
+                  <label>Point cost<input name="cost" type="number" required min="1" max="1000000000"></label>
+                </div>
+                <label class="check"><input name="song" type="checkbox"> Song request with viewer input and a 60-second cooldown</label>
+                <label class="check"><input name="confirm" type="checkbox" required><span id="confirmChannel"></span></label>
+                <button>Create on Twitch</button>
+              </form>
+            </details>
+          </section>
+          <section id="webhooksPanel" data-group="Rewards" class="panel" hidden>
+            <div class="panelTitle"><h2>Webhooks</h2><span>Optional</span></div>
+            <p>Trigger Home Assistant or another app when a viewer redeems a reward.</p>
+            <div class="mappings"></div>
+            <p class="hint rewardAccess"></p>
+            <form class="rewardAction divider">
+              <label>Channel Point reward<select name="reward" required><option value="">Choose a reward</option></select></label>
+              <button type="button" class="findActions">Find custom rewards</button>
+              <label>Webhook URL<input name="url" type="password" maxlength="2048" autocomplete="new-password" required></label>
+              <small>Use a trusted URL that accepts POST. A successful response counts as acceptance.</small>
+              <button class="primary">Save webhook</button>
+            </form>
+          </section>
+          <section id="obsPanel" data-group="Rewards" class="panel" hidden>
+            <div class="panelTitle"><h2>OBS Studio</h2><span>Optional</span></div>
+            <p>Use channel rewards to control OBS directly. No webhook is needed.</p>
+            <details id="obsSetup">
+              <summary>Connect OBS Studio</summary>
+              <p>Enable the WebSocket server under Tools → WebSocket Server Settings in OBS. Use the OBS computer’s private address if it runs elsewhere.</p>
+              <form id="obsForm">
+                <div class="setupGrid">
+                  <label>WebSocket address<input name="address" type="url" value="ws://127.0.0.1:4455" required></label>
+                  <label>WebSocket password<input name="password" type="password" autocomplete="new-password"></label>
+                </div>
+                <button>Test and save OBS connection</button>
+              </form>
+            </details>
+            <div class="mappings"></div>
+            <p class="hint rewardAccess"></p>
+            <form id="actionForm" class="rewardAction divider">
+              <div class="setupGrid">
+                <div>
+                  <label>Channel Point reward<select name="reward" required><option value="">Choose a reward</option></select></label>
+                  <button type="button" class="findActions">Find custom rewards</button>
+                </div>
+                <div>
+                  <label>Action
+                    <select name="kind">
+                      <option value="show">Show a source temporarily</option>
+                      <option value="media">Restart media</option>
+                      <option value="scene">Switch program scene</option>
+                    </select>
+                  </label>
+                  <button id="findTargets" type="button">Load from OBS</button>
+                </div>
+              </div>
+              <label>Scene<select name="scene"></select></label>
+              <label>Source<select name="source"></select></label>
+              <label>Show for (seconds)<input name="seconds" type="number" value="5" min="1" max="300"></label>
+              <small id="obsHelp"></small>
+              <button class="primary">Save action</button>
+            </form>
+          </section>
+          <section id="songsPanel" data-group="Music" class="panel" hidden>
+            <div class="panelTitle"><h2>Song requests</h2><span>Optional</span></div>
+            <p class="hint rewardAccess"></p>
+            <form id="songSettings" class="preferences">
+              <div id="serviceSlot">
+                <section id="services">
+                  <h3>Music services</h3>
+                  <small>Manual review needs no account. Save automatic modes to see their setup tabs. Keep music off your stream.</small>
+                  <div class="setupGrid" id="serviceModes"></div>
+                  <label>Default for artist and title requests<select name="defaultService"></select></label>
+                  <small id="musicGuide"></small>
+                </section>
+              </div>
+              <div id="musicLinks"></div>
+              <label class="check"><input name="explicit" type="checkbox"> Allow explicit tracks</label>
+              <div class="divider">
+                <h3>Twitch reward</h3>
+                <small>Choose an app-created reward with viewer input. Clear the ID to stop requests. Saving can process pending requests in live mode.</small>
+                <label>Song reward ID<input name="songReward" placeholder="Leave blank to disable requests" maxlength="100"></label>
+                <button type="button" id="chooseRewards" data-kind="rewards" data-field="songReward">Find eligible rewards</button>
+                <select hidden aria-label="Eligible rewards" id="rewardsPicker"></select>
+              </div>
+              <button class="primary">Save song requests</button>
+            </form>
+          </section>
+          <section id="spotifyPanel" data-group="Music" class="panel" hidden>
+            <div class="panelTitle"><h2>Spotify</h2><span>Automatic only</span></div>
+            <p>Automatic queueing needs Spotify Premium and an active device. Keep audio off your stream and recordings.</p>
+            <p id="musicAccount"></p>
+            <div class="connect"><button type="button" data-role="spotify" disabled>Sign in with Spotify</button></div>
+            <details id="spotifyApp">
+              <summary>Register your app</summary>
+              <p>Create a Web API app in the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">Spotify developer dashboard</a>. Add this exact redirect URI.</p>
+              <code data-copy="redirect address"></code>
+              <form data-provider="spotify">
+                <label>Spotify client ID<input name="client" required autocomplete="off"></label>
+                <label>Spotify client secret<input name="secret" required type="password" autocomplete="new-password"></label>
+                <button>Save Spotify app</button>
+              </form>
+            </details>
+            <form class="preferences divider">
+              <label>Spotify device name<input name="device" maxlength="128" placeholder="Streaming PC"></label>
+              <button type="button" id="chooseDevices" data-kind="devices" data-field="device">Find devices</button>
+              <select hidden aria-label="Available devices" id="devicesPicker"></select>
+              <button class="primary">Save device</button>
+            </form>
+          </section>
+          <section id="applePanel" data-group="Music" class="panel" hidden>
+            <div class="panelTitle"><h2>Apple Music</h2><span>Automatic only</span></div>
+            <p>Automatic requests add songs to an editable library playlist. Playback stays under your control.</p>
+            <p id="appleAccount"></p>
+            <details id="appleApp">
+              <summary>Connect or renew Apple Music</summary>
+              <p>Create a Media Services ID and MusicKit key in the <a href="https://developer.apple.com/account/" target="_blank" rel="noreferrer">Apple Developer portal</a>. The bot uses the key once to sign tokens. Keep your key file private.</p>
+              <form id="appleForm">
+                <label>Team ID<input name="team" maxlength="10" required></label>
+                <label>Key ID<input name="kid" maxlength="10" required></label>
+                <label>MusicKit key<input type="file" name="key" accept=".p8" required></label>
+                <button>Connect Apple Music</button>
+              </form>
+            </details>
+            <a id="appleLink" hidden target="_blank" rel="noreferrer">Continue to Apple Music sign-in</a>
+            <form class="preferences divider">
               <label>Apple Music playlist ID<input name="playlist"></label>
               <button type="button" id="choosePlaylists" data-kind="playlists" data-field="playlist">Find Apple Music playlists</button>
               <select hidden aria-label="Apple Music playlists" id="playlistsPicker"></select>
-            </div>
-            <div id="youtubeTarget">
+              <button class="primary">Save playlist</button>
+            </form>
+          </section>
+          <section id="youtubePanel" data-group="Music" class="panel" hidden>
+            <div class="panelTitle"><h2>YouTube Music</h2><span>Automatic only</span></div>
+            <p>Automatic requests add music videos to a YouTube playlist. Playback stays under your control.</p>
+            <p id="youtubeAccount"></p>
+            <div class="connect"><button type="button" data-role="youtube" disabled>Sign in with Google</button></div>
+            <details id="youtubeApp">
+              <summary>Register your app</summary>
+              <p>Enable YouTube Data API v3 and create a Web application OAuth client in <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Google Cloud</a>. Add this exact redirect URI.</p>
+              <code data-copy="redirect address"></code>
+              <form data-provider="youtube">
+                <label>Client ID<input name="client" required autocomplete="off"></label>
+                <label>Client secret<input name="secret" type="password" required autocomplete="new-password"></label>
+                <button>Save YouTube app</button>
+              </form>
+            </details>
+            <form class="preferences divider">
               <label>YouTube playlist ID<input name="youtubeList"></label>
               <button type="button" id="chooseYoutube" data-kind="youtubeLists" data-field="youtubeList">Find YouTube playlists</button>
               <select hidden aria-label="YouTube playlists" id="youtubeListsPicker"></select>
-              <small>YouTube has no reliable explicit lyrics flag. Requests go to review unless explicit tracks are allowed.</small>
+              <small>YouTube has no reliable lyrics rating. Requests stay in review unless you allow explicit tracks in Song requests.</small>
+              <button class="primary">Save playlist</button>
+            </form>
+          </section>
+          <section id="updatesPanel" data-group="Desktop" class="panel" hidden>
+            <div class="panelTitle"><h2>Updates</h2><span id="installedVersion"></span></div>
+            <p id="updateStatus" role="status"></p>
+            <small id="updateTime"></small>
+            <div class="connect">
+              <button id="checkUpdates">Check for updates</button>
+              <button id="downloadUpdate" class="primary" hidden>Download update</button>
+              <button id="discardUpdate" hidden>Discard download</button>
+              <button id="installUpdate" class="primary" hidden>Restart and install</button>
             </div>
-            <label class="check"><input name="explicit" type="checkbox"> Allow explicit tracks</label>
+            <p id="updateError" role="alert"></p>
+            <div id="releaseDetails" class="divider" hidden>
+              <h3>Release notes</h3>
+              <p id="releaseNotes"></p>
+            </div>
+            <div class="divider">
+              <label class="check"><input id="autoUpdates" type="checkbox"> Check on launch and every 24 hours</label>
+              <label>Update channel
+                <select id="updateChannel"><option value="stable">Stable</option><option value="beta">Beta</option></select>
+              </label>
+              <small>Beta includes pre-release builds. Switching back to Stable won’t downgrade your app.</small>
+            </div>
           </section>
         </div>
-        <div id="serviceSlot">
-          <section id="services">
-            <h2>Song requests</h2>
-            <small>Enable any combination. Manual review needs no music account. Save your choices before connecting automatic services. Keep music off your stream.</small>
-            <div class="setupGrid" id="serviceModes"></div>
-            <label>Default for artist and title requests<select name="defaultService"></select></label>
-            <small id="musicGuide"></small>
-          </section>
-        </div>
-        <button class="primary">Save preferences</button>
-      </form>
-      <section class="panel" id="integrations">
-        <h2>Reward actions</h2>
-        <p>Send a webhook or control OBS when someone redeems a custom reward. Each reward has one action.</p>
-        <div id="mappings"></div>
-        <details id="newReward" hidden>
-          <summary>Create a Twitch reward this app can fulfill</summary>
-          <form id="rewardForm">
-            <div class="setupGrid">
-              <label>Reward title<input name="title" required maxlength="45"></label>
-              <label>Point cost<input name="cost" type="number" required min="1" max="1000000000"></label>
-            </div>
-            <label class="check"><input name="song" type="checkbox"> Song request with viewer input and a 60-second cooldown</label>
-            <label class="check"><input name="confirm" type="checkbox" required><span id="confirmChannel"></span></label>
-            <button>Create on Twitch</button>
-          </form>
-        </details>
-        <details id="obsSetup">
-          <summary>Connect OBS Studio</summary>
-          <p>Enable the WebSocket server under Tools → WebSocket Server Settings in OBS. Use the OBS computer’s private address if it runs elsewhere.</p>
-          <form id="obsForm">
-            <div class="setupGrid">
-              <label>WebSocket address<input name="address" type="url" value="ws://127.0.0.1:4455" required></label>
-              <label>WebSocket password<input name="password" type="password" autocomplete="new-password"></label>
-            </div>
-            <button>Test and save OBS connection</button>
-          </form>
-        </details>
-        <form id="actionForm">
-          <div class="setupGrid">
-            <div>
-              <label for="actionReward">Channel Point reward</label>
-              <button id="findActions" type="button">Find custom rewards</button>
-              <select id="actionReward" name="reward" required><option value="">Choose a reward</option></select>
-              <small id="queueInfo"></small>
-            </div>
-            <label>Action
-              <select name="kind">
-                <option value="webhook">Send a webhook</option>
-                <option value="show">Show an OBS source temporarily</option>
-                <option value="media">Restart OBS media</option>
-                <option value="scene">Switch OBS program scene</option>
-              </select>
-            </label>
-          </div>
-          <div id="webhookFields">
-            <label>Webhook URL<input name="url" type="password" maxlength="2048" autocomplete="new-password" required></label>
-            <small>For Home Assistant, paste the full URL of a local Webhook trigger that accepts POST. A successful response counts as acceptance. Use only trusted endpoints and safe actions.</small>
-          </div>
-          <div id="obsFields" hidden>
-            <button id="findTargets" type="button">Load from OBS</button>
-            <label>Scene<select name="scene"></select></label>
-            <label>Source<select name="source"></select></label>
-            <label>Show for (seconds)<input name="seconds" type="number" value="5" min="1" max="300"></label>
-            <small id="obsHelp"></small>
-          </div>
-          <button class="primary">Save action</button>
-        </form>
-        <p role="status" id="actionMessage"></p>
-      </section>
+      </div>
+      <button id="skipSetup" hidden>Explore the dashboard</button>
     </section>
     <div class="panel" id="listing">
       <div class="filters">
@@ -220,16 +299,172 @@
     </div>
     <footer>Floppy Bot · Private dashboard<br>Development was AI-assisted. No AI-generated media was used in this version of Floppy Bot.</footer>
   </main>
-  <dialog aria-labelledby="title">
+  <template id="deleteButton">
+    <button type="button" class="deleteCommand" aria-haspopup="dialog">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7M14 10v7"/>
+      </svg>
+    </button>
+  </template>
+  <dialog id="deleteDialog" aria-labelledby="deleteTitle" aria-describedby="deleteWarning">
+    <h2 id="deleteTitle">Delete <code id="deleteName"></code>?</h2>
+    <p id="deleteWarning"></p>
+    <div id="deleteError" role="alert"></div>
+    <div class="actions">
+      <button type="button" id="cancelDelete" autofocus>Cancel</button>
+      <button type="button" id="confirmDelete">Delete command</button>
+    </div>
+  </dialog>
+  <dialog id="commandDialog" aria-labelledby="title">
     <form>
       <h2 id="title">New command</h2>
-      <label>Command<input id="name" required maxlength="31" pattern="![a-zA-Z0-9_]{1,30}" placeholder="!socials"></label>
-      <label>Reply<textarea id="response" required maxlength="400" rows="4"></textarea></label>
+      <label>Command<input id="name" required maxlength="31" pattern="![a-zA-Z0-9_]{1,30}" placeholder="!socials" title="Start with ! followed by 1–30 letters, digits or underscores."></label>
+      <label>Reply<textarea id="response" required maxlength="400" rows="4" placeholder="Thanks for joining, {user}!"></textarea></label>
       <small>Use {user} to include the viewer’s Twitch login.</small>
       <label class="check"><input type="checkbox" id="enabled"> Enabled</label>
       <div id="formError" role="alert"></div>
       <div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary">Save command</button></div>
     </form>
+  </dialog>
+  <template id="guide-updates" data-title="Update the desktop app">
+    <ol>
+      <li>Check for updates and review the release notes. Automatic checks only contact GitHub for release information.</li>
+      <li>Download the update. Floppy Bot verifies its signature and holds it until you restart or close the app.</li>
+      <li>Finish streaming and save your edits. Choose <b>Restart and install</b> when you’re ready for chat and rewards to disconnect briefly.</li>
+    </ol>
+    <p>Settings and connected accounts stay in your desktop profile. If the startup test fails, Floppy Bot restores the previous app.</p>
+  </template>
+  <template id="guide-commands" data-title="Add a chat command">
+    <ol>
+      <li>Choose <b>+ New command</b>. Enter a short trigger such as <b>!hello</b>. Use letters, numbers or underscores after the exclamation mark.</li>
+      <li>Write one line of up to 400 characters. Try <b>Welcome, {user}!</b> to greet the viewer by their Twitch login. Replies cannot start with an exclamation mark.</li>
+      <li>Leave <b>Enabled</b> checked and save. When the bot is live and connected, send <b>!hello</b> in your Twitch chat.</li>
+    </ol>
+    <p class="guideTip">No reply? Check the switch beside the command, then wait for the cooldown under Settings → Chat cooldowns. Preview mode keeps chat offline.</p>
+    <p>To remove a command, choose the trash can beside its switch, check the name and select <b>Delete command</b>. You can restore deleted built-ins under <b>Settings → Built-in commands</b>. Deleting a custom reply is permanent.</p>
+  </template>
+  <template id="guide-songs" data-title="Review a song request">
+    <ol>
+      <li>Open <b>Settings → Song requests</b> to choose services and a Twitch reward. Viewers redeem that reward with a track link or artist and title.</li>
+      <li>For <b>Check queue</b>, inspect the device or playlist first. The song might already be there. For a manual request, use the service link when available and add the song yourself.</li>
+      <li>Choose <b>Fulfill</b> after handling the request or <b>Refund</b> to return the points. These buttons only update Twitch.</li>
+    </ol>
+    <p class="guideTip"><b>Awaiting Twitch</b> means the request was accepted and the bot will retry the status update. Do not add the song again. Finished requests stay in the history.</p>
+  </template>
+  <template id="guide-rewards" data-title="Review other rewards">
+    <ol>
+      <li>Enable <b>Settings → Channel Points</b>. New redemptions appear here while the bot is connected. Song requests have their own page.</li>
+      <li>For <b>Pending</b> or <b>Check queue</b>, check whether the action already happened in OBS or the receiving app. A missing response does not mean the action failed.</li>
+      <li>After handling the reward, choose <b>Fulfill</b>. Choose <b>Refund</b> to return the points. If the bot cannot manage that reward, open the Twitch reward queue.</li>
+    </ol>
+    <p class="guideTip">The bot retries the Twitch update for <b>Awaiting Twitch</b>. It does not repeat the external action. Fulfilled items remain in this history.</p>
+  </template>
+  <template id="guide-channel" data-title="Connect your Twitch channel">
+    <ol>
+      <li>Open the <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noreferrer">Twitch developer console</a> in your browser. Register a <b>confidential</b> app for this installation.</li>
+      <li>Add this exact OAuth redirect URL and save the app on Twitch.
+        <code data-copy="Twitch redirect address" data-redirect="twitch"></code>
+      </li>
+      <li>Copy the client ID and generate a client secret on Twitch. Paste both into Floppy Bot and select <b>Save Twitch app</b>. Keep the secret private.</li>
+      <li>For chat only, leave the optional features off. To handle redemptions, enable <b>Channel Points</b> before signing in. You can change this later in Settings.</li>
+      <li>Sign in with the account that owns the channel. Approve access and check the name under <b>Twitch channel</b>.</li>
+    </ol>
+    <p class="guideTip">In live mode, wait for <b>Connected</b> and send <b>!ping</b> in chat. With the command enabled, the bot replies <b>Pong!</b> Preview stays offline.</p>
+  </template>
+  <template id="guide-chat" data-title="Choose cooldowns">
+    <ol>
+      <li><b>Viewer cooldown</b> is how long one person waits between replies. Use 10 seconds to start, or 0 to remove this limit.</li>
+      <li><b>Channel cooldown</b> is the gap between replies to anyone. Start at 2 seconds. Both limits apply across all commands.</li>
+      <li>Select <b>Save cooldowns</b>. The new limits apply immediately.</li>
+    </ol>
+    <p class="guideTip">With the defaults, if Alex gets a reply now, Sam can get one after 2 seconds. Alex has to wait 10 seconds. The bot ignores commands sent too early.</p>
+  </template>
+  <template id="guide-defaults" data-title="Restore built-in commands">
+    <p>Review the missing commands and select <b>Restore defaults</b> to bring them all back. Restored commands are enabled immediately. Existing commands keep their current switches.</p>
+    <p class="guideTip">Built-in names stay reserved after deletion. Removing <b>!sr</b> only removes its chat reply. To change how the bot handles song requests, open <b>Settings → Song requests</b>.</p>
+  </template>
+  <template id="guide-bot" data-title="Use a different chat name">
+    <ol>
+      <li>Connect the account that owns your channel under <b>Twitch channel</b>. Keep that login connected in Floppy Bot.</li>
+      <li>In the browser used for sign-in, switch Twitch to your second account. Choose <b>Connect separate bot</b> here and approve the second account.</li>
+      <li>Verify the name under <b>Bot account</b>. Connecting switches replies to that account automatically. The channel owner still manages rewards.</li>
+    </ol>
+    <p class="guideTip">If the second account loses access, reconnect it or clear <b>Reply as the separate bot</b> and save to switch back to the broadcaster.</p>
+  </template>
+  <template id="guide-points" data-title="Set up Channel Points">
+    <ol>
+      <li>Check <b>Monitor and manage rewards</b> and save. If prompted, sign in again under <b>Twitch channel</b> to approve reward access.</li>
+      <li>For automatic fulfillment, create a reward here in live mode. Enter its title and point cost. Check <b>Song request</b> only for a music reward that needs viewer input.</li>
+      <li>Verify the channel name before selecting <b>Create on Twitch</b>. This immediately enables the reward on Twitch.</li>
+      <li>Choose the reward in <b>Song requests</b>, <b>Webhooks</b> or <b>OBS Studio</b>. Leave it unassigned to handle it yourself.</li>
+    </ol>
+    <p class="guideTip">Only the Twitch app that created a reward can remove it from the queue. A reward marked <b>Resolve in Twitch</b> can still run an action. <b>Skips queue</b> means Twitch already fulfills it.</p>
+  </template>
+  <template id="guide-webhooks" data-title="Connect Home Assistant or another app">
+    <ol>
+      <li>In Home Assistant, create an automation with a <b>Webhook</b> trigger. Use a private, hard-to-guess ID, keep access local, allow <b>POST</b> and save. Start with a harmless action such as flashing a light.</li>
+      <li>Select <b>Find custom rewards</b> here and choose a reward. Each reward can have one action. A song reward is reserved for music.</li>
+      <li>Paste the full webhook URL, including the private ID, and select <b>Save webhook</b>. Use a host the bot can reach from its computer or Docker container.</li>
+      <li>Check the automation history after the next live redemption. Saving alone sends nothing.</li>
+    </ol>
+    <p class="guideTip">Other apps receive a JSON POST with redemption_id, reward_id, title, cost and redeemed_at. A 2xx response counts as acceptance even if a later step fails. Keep the URL private.</p>
+  </template>
+  <template id="guide-obs" data-title="Trigger an effect in OBS">
+    <ol>
+      <li>In OBS, open <b>Tools → WebSocket Server Settings</b>. Enable the server and authentication. Get its port and password.</li>
+      <li>For the desktop app on the OBS computer, keep the default address if the port is 4455. From Docker or another machine, use the OBS computer’s private address, for example <b>ws://192.168.1.20:4455</b>.</li>
+      <li>Enter the password and choose <b>Test and save OBS connection</b>. Select <b>Find custom rewards</b>, choose a reward and pick an action.</li>
+      <li>Choose <b>Load from OBS</b>. For a temporary effect, pick a scene, a hidden source and a duration. For a replay, choose <b>Restart media</b> and select a visible media source.</li>
+      <li>Check the target and select <b>Save action</b>. Keep OBS and the bot running so temporary sources can be hidden again.</li>
+    </ol>
+    <p class="guideTip"><b>Switch program scene</b> changes the live scene until you switch back. A reward can have one OBS action or one webhook.</p>
+  </template>
+  <template id="guide-songSetup" data-title="Set up song requests">
+    <ol>
+      <li>Enable <b>Channel Points</b> and grant Twitch reward access. Use a reward created by this app with viewer input and queueing enabled.</li>
+      <li>Choose any services. <b>Manual review</b> lets you handle requests in Songs without a music login. Amazon Music uses this mode only.</li>
+      <li>For automatic requests, save your choices, then open each service tab to sign in and save a device or playlist. Track links choose their service. Text searches use your selected default.</li>
+      <li>Return to <b>Song requests</b>, select <b>Find eligible rewards</b>, choose the music reward and save. In live mode this can process pending requests immediately.</li>
+    </ol>
+    <p class="guideTip">Clear the song reward ID and save to stop requests. Playlist additions do not start playback. Keep music out of broadcasts and recordings.</p>
+  </template>
+  <template id="guide-spotify" data-title="Queue songs on Spotify">
+    <ol>
+      <li>Create a Web API app in the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">Spotify developer dashboard</a>. Add this exact redirect address.
+        <code data-copy="Spotify redirect address" data-redirect="spotify"></code>
+      </li>
+      <li>Save the client ID and secret here, then sign in with Spotify Premium. If the server switches to 127.0.0.1, sign in to the dashboard again and repeat the Spotify sign-in.</li>
+      <li>Start playback on your preferred device. Choose <b>Find devices</b>, pick the active device and select <b>Save device</b>.</li>
+      <li>Return to <b>Song requests</b> to select and save your Twitch reward.</li>
+    </ol>
+    <p class="guideTip">The device needs a unique name and active playback. Floppy Bot cannot transfer playback. Unavailable devices can cause refunds.</p>
+  </template>
+  <template id="guide-apple" data-title="Add songs to Apple Music">
+    <ol>
+      <li>Use an Apple Music subscription and an <a href="https://developer.apple.com/account/" target="_blank" rel="noreferrer">Apple Developer account</a>. Register a Media Services ID and configure a MusicKit key for it.</li>
+      <li>Open <b>Connect or renew Apple Music</b>. Enter your Team ID and Key ID, select the downloaded .p8 key and connect. Keep the key private. The bot uses it once and does not save it.</li>
+      <li>Complete sign-in in your browser within 10 minutes. On a remote server, forward port 8788 as well as 8787. Allow the Apple sign-in pop-up.</li>
+      <li>Choose <b>Find Apple Music playlists</b>, select an editable playlist and save. Finish by selecting the reward under <b>Song requests</b>.</li>
+    </ol>
+    <p class="guideTip">If your library has no editable playlist, create one in Apple Music and search again. Renew the connection by the date shown here.</p>
+  </template>
+  <template id="guide-youtube" data-title="Add videos to a YouTube playlist">
+    <ol>
+      <li>In <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">Google Cloud</a>, enable YouTube Data API v3, configure consent and add your Google account as a test user if needed.</li>
+      <li>Create a <b>Web application</b> OAuth client and add this exact authorized redirect URI.
+        <code data-copy="YouTube redirect address" data-redirect="youtube"></code>
+      </li>
+      <li>Save the client ID and secret here. Sign in with Google and approve playlist access.</li>
+      <li>Create a regular playlist in YouTube. Choose <b>Find YouTube playlists</b>, select it and save. Pick your Twitch reward under <b>Song requests</b>.</li>
+    </ol>
+    <p class="guideTip">YouTube has no reliable lyrics rating. Requests stay in review unless you enable <b>Allow explicit tracks</b> under Song requests. That setting affects all services.</p>
+  </template>
+  <dialog id="helpDialog" aria-labelledby="helpTitle">
+    <div class="guideHeading">
+      <h2 id="helpTitle" tabindex="-1"></h2>
+      <button type="button">Close</button>
+    </div>
+    <div class="guideBody" role="region" aria-labelledby="helpTitle" tabindex="0"></div>
   </dialog>
 </body>
 </html>

@@ -19,13 +19,16 @@ export async function setupApi(req: IncomingMessage, res: ServerResponse, settin
     return
   }
   res.setHeader('Content-Type', 'application/json')
-  const status = () => JSON.stringify({ ...settings.status(), desktop: Boolean(desktop), loginResult: desktop?.status() })
+  const status = () => JSON.stringify({ ...settings.status(), desktop: Boolean(desktop), updates: desktop?.updates?.status(), loginResult: desktop?.status() })
   if (req.method === 'GET' && path === '/api/setup') return res.end(status())
   if (req.method !== 'POST' || req.headers.origin !== 'http://' + req.headers.host ||
     req.headers['content-type'] !== 'application/json') return res.writeHead(403).end()
   const input = await readJson(req)
   if (!input) return res.writeHead(400).end('{}')
   try {
+    if (path === '/api/setup/updates' && desktop?.updates) {
+      return res.end(JSON.stringify(await desktop.updates.action(input)))
+    }
     if (path === '/api/setup/apple') {
       const url = await settings.apple.begin(input.team, input.kid, input.pem, !desktop && process.env.IN_CONTAINER === 'true',
         () => settings.onChange(true))

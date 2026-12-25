@@ -8,13 +8,17 @@ This project is a private single-channel Twitch chat and rewards bot with a dedi
 - Use .env.example for ADMIN_PASSWORD, TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET, REWARDS_ENABLED, SONG_REWARD_ID, SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_DEVICE_NAME and ALLOW_EXPLICIT. IN_CONTAINER is image-internal. Never commit .env, callback URLs containing codes, tokens, or state.
 - Store tokens and SQLite files in data/ (Compose volume bot-data). commands.sqlite stores trigger, response and switch. history.sqlite records viewer and redemption details by Twitch ID. requests.sqlite tracks song outcomes by redemption ID. Schemas initialize on first use. Before changing an existing schema, implement a transactional versioned migration, back up the stopped volume and test upgrade and rollback on a copy.
 - Preserve the Spotify pre-write journal and manual review for uncertain writes. Keep the dashboard private and host-bound to loopback. Use simulated provider calls in tests. Do not read or log secrets.
+- Seed built-in chat commands only when creating the commands table. Missing rows represent intentional deletions, including when the table is empty. Keep their names reserved. Restore only missing built-ins, preserving disabled switches and the runtime visibility rule for !sr.
 
 - Persist settings.json, provider app files and OAuth grants in the existing private data volume. Twitch broadcaster, separate bot, Spotify, YouTube and Apple Music use twitch.json, twitch-bot.json, spotify.json, youtube.json and apple.json. Avoid concurrent processes rotating tokens on the same volume. Never return credential files via the dashboard. Preserve one-time browser-bound state and fixed provider callback origins.
 - Application credential pairs in the environment override GUI app settings. Saved preferences supersede behavioral environment defaults. Keep preview and production credentials separate when testing. Use browser fixtures and mocked providers for OAuth testing.
 
+- web/settings.js builds the grouped settings tabs and compact menu from the panels in web/index.html. Keep each preferences form independent and submit only its own fields. Reuse the channel and service controls during first launch. web/integrations.js manages the separate Webhooks and OBS Studio forms with one mapping per reward. web/help.js renders local guide templates on both the dashboard and server setup screen. Mark only public commands or redirect addresses for copying. Keep the dashboard and desktop asset lists in sync.
+
 ## Desktop and integrations
 
 - Preserve the AI-assisted development disclosure in the dashboard and README. Use only the original Twitch `:)` emote in web/twitch-smile.png for branding. Do not add AI-generated media.
+- desktop/icons.mjs packages the same emote at native icon sizes. Apply Windows resources after SEA packaging and include the Mac icon before signing. Keep sharp and resedit build-only.
 
 - desktop/main.ts hosts the private window. desktop/build.mjs packages only the runtime, desktop entry, allowlisted assets and matching native library. Keep dist/ ignored. Native GitHub Actions jobs build Windows x64 and both Mac targets, then use --smoke-test on a temporary offline profile before archiving. Do not ship a shared developer grant.
 - bot.ts starts either mode and reserves 8787 before restoring grants. Desktop data lives under LOCALAPPDATA or Library/Application Support. Server data stays under data/. access.ts guards first-run setup and server Basic authentication. desktop-access.ts exchanges a single launch header for a window session. External sign-in gets a one-time link and OAuth cookie only. Apple sign-in uses a separate temporary origin on port 8788. Preserve loopback-only host bindings.
@@ -22,10 +26,13 @@ This project is a private single-channel Twitch chat and rewards bot with a dedi
 - songs.ts routes one request to a selected provider. youtube.ts and apple.ts add playlist metadata. Amazon Music is manual. Preserve manual review and the existing request journal across all services. integrations.ts and obs.ts handle mapped custom rewards. Record before dispatch. PROCESSING becomes REVIEW after interruption. ACCEPTED retries only Twitch fulfillment. Never replay external actions.
 - Use README.md for setup, verification, backup and rollback. Avoid opening an additional live session or touching production data for development.
 
+- desktop/entry.ts routes the copied installer before WebviewJS loads. desktop/updates.ts checks GitHub and verifies signed ZIPs. desktop/install.ts swaps only app files after explicit restart confirmation and runs an offline smoke test before normal startup. Keep checks disabled on server, source and smoke runs. Store update preferences in the desktop profile under updates.json.
+- Keep .release-keys/ private and ignored. Only desktop/update-public.pem belongs in source. The release job uses UPDATE_SIGNING_KEY for detached signatures. Native CI checks the packaged installer with test/desktop-archive.ts. Use disposable keys and offline fixtures for local tests.
+
 ## Git workflow
 
 - Keep master as the stable baseline. Before editing for a feature request, check Git status and start a dedicated feature/<short-description> branch from the latest master. Use fix/<short-description> for bug fixes. Continue on the same branch for follow-ups to that request.
 - When origin is available, fetch it and fast-forward master only when safe. Preserve local changes and any divergent history. Never reset or force-push to synchronize branches.
-- Run the project checks on the working branch. Keep changes focused and use a pull request to integrate them into master. Commit, publish and merge only when authorized.
+- Run the project checks on the working branch. Keep changes focused and use a pull request to integrate them into master. Before large changes, create a focused local checkpoint commit of the verified working state if there is uncommitted work. Keep secrets and unrelated work out. Other commits, publishing and merging require authorization.
 
 - A package.json version change pushed to the default branch triggers a GitHub Release after all builds pass. Use npm version with --no-git-tag-version on an authorized version bump. The release job owns the v-prefixed tag, generated notes and desktop ZIPs. Keep write access scoped to that job.
