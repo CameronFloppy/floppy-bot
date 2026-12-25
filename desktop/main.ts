@@ -92,11 +92,23 @@ if (smoke) {
   })
 }
 
+// On unattended Windows runners the native message loop can wait for a paint
+// event and block Node's dashboard and timeout. Queue one before each pump.
+if (smoke && process.platform === 'win32') {
+  const timer = setInterval(() => {
+    window.requestRedraw()
+    if (!app.pumpEvents()) clearInterval(timer)
+  }, 33)
+} else {
+  app.run({ interval: 33 })
+}
+
 /** Keep the dashboard and the bot in a single process for the lifetime of the window. */
 async function launch() {
-  // Wait for the native event loop before initiating WebView2 navigation.
-  await app.whenReady({ interval: 33 })
-  smokeStep('Application ready')
+  if (smoke && process.platform === 'win32') {
+    await app.whenReady({ autoRun: false })
+    smokeStep('Application ready')
+  }
   mkdirSync(directory, { recursive: true, mode: 0o700 })
   const settings = new Settings(smoke, directory)
   const access = desktopAccess(settings, openBrowser)
