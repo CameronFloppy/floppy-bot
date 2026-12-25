@@ -101,11 +101,13 @@ Use the tabs on the left or the section menu on small screens. Each form saves i
 
 | Group | What to set up |
 | --- | --- |
-| Channel | **Twitch channel** connects the broadcaster. **Chat cooldowns** and **Bot account** are optional. |
+| Channel | **Twitch channel** connects the broadcaster. **Chat cooldowns**, **Built-in commands** and **Bot account** are optional. |
 | Rewards | **Channel Points** enables reward access and reward creation. **Webhooks** and **OBS Studio** work independently. Use either, both or neither. |
 | Music | **Song requests** controls the reward, service modes and explicit tracks. Automatic services get their own tabs for sign-in and device or playlist selection. |
 
 **Commands** lets you add, rename, switch off and delete custom replies. Use `{user}` for the viewer's login. Built-ins include `!help`, `!ping`, `!botuptime` and `!sr` when songs are enabled. Default cooldowns are 10 seconds per viewer and 2 seconds across the channel. Set the viewer value to 0 to disable it.
+
+Use the trash can beside a command’s switch and confirm the name to delete it. Deletions persist across restarts. **Settings → Built-in commands → Restore defaults** brings back all deleted built-ins enabled. Existing switches and custom replies stay unchanged. Built-in names remain reserved. Deleting `!sr` only removes the chat reply and leaves song redemptions running. Deleted custom replies cannot be restored this way.
 
 ## Channel Point rewards
 

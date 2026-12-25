@@ -38,8 +38,9 @@ export function dashboard(commands: Commands, history: History, authorize: Acces
     }
     res.setHeader('Content-Type', 'application/json')
     const match = /^\/api\/commands(?:\/(![a-z0-9_]{1,30}))?$/.exec(path)
+    const restore = path === '/api/commands/restore-defaults' && req.method === 'POST'
     const redemption = /^\/api\/redemptions\/([a-zA-Z0-9-]+)$/.exec(path)
-    if (!match && !(redemption && req.method === 'PATCH')) return void res.writeHead(404).end()
+    if (!match && !restore && !(redemption && req.method === 'PATCH')) return void res.writeHead(404).end()
     try {
       if (req.method !== 'GET') {
         if (req.headers['content-type'] !== 'application/json' || req.headers.origin !== 'http://' + req.headers.host) {
@@ -57,7 +58,8 @@ export function dashboard(commands: Commands, history: History, authorize: Acces
           return
         }
         const name = match?.[1]
-        if (req.method === 'DELETE' && name) commands.remove(name)
+        if (restore) commands.restoreDefaults()
+        else if (req.method === 'DELETE' && name) commands.remove(name)
         else if ((req.method === 'POST' && !name) || (req.method === 'PUT' && name)) commands.save(JSON.parse(body), name)
         else return void res.writeHead(405).end()
       }
@@ -66,7 +68,8 @@ export function dashboard(commands: Commands, history: History, authorize: Acces
         manageable: controls?.canManage(String(row.rewardId)) &&
           (row.status === 'REVIEW' || (!songs && row.status === 'UNFULFILLED'))
       }))
-      res.end(JSON.stringify({ channel, updates: desktop?.updates?.status(), online: online(), commands: commands.list(), songs: entries(true), rewards: entries(false) }))
+      res.end(JSON.stringify({ channel, updates: desktop?.updates?.status(), online: online(),
+        commands: commands.list(), missingDefaults: commands.missingDefaults(), songs: entries(true), rewards: entries(false) }))
     } catch (error) {
       res.writeHead(400).end(JSON.stringify({ error: error instanceof Error ? error.message : 'Invalid command' }))
     }
