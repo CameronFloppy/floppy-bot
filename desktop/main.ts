@@ -26,7 +26,7 @@ async function openBrowser(url: string) {
 // A packaged Windows GUI has no console. Keep fixed milestones even if native startup blocks.
 function smokeStep(message: string) {
   if (smoke && process.env.RUNNER_TEMP) {
-    appendFileSync(join(process.env.RUNNER_TEMP, 'floppy-smoke.log'), `${Date.now()} ${message}\n`)
+    appendFileSync(join(process.env.RUNNER_TEMP, 'floppy-smoke.log'), `${new Date().toISOString()} ${message}\n`)
   }
 }
 
@@ -49,6 +49,7 @@ smokeStep('Creating webview')
 const view = window.createWebview({
   incognito: true, enableDevtools: false, enableDragRegionHelpers: false,
   navigationHandler(url) {
+    smokeStep('Checking navigation')
     const target = URL.parse(url ?? '')
     return url === 'about:blank' || (target?.origin === origin && target.pathname === '/')
   },
@@ -84,21 +85,24 @@ if (smoke) {
     smokeStep('Setup rendered')
     finishSmoke(0)
   })
+  view.on('page-load-started', () => smokeStep('Page load started'))
   view.on('page-load-finished', () => {
     smokeStep('Page loaded')
     view.evaluateScript("setInterval(() => { if (document.body.classList.contains('onboarding') && document.querySelector('header img')?.naturalWidth) window.ipc.postMessage('ready') }, 200)")
   })
 }
-app.run({ interval: 33 })
 
 /** Keep the dashboard and the bot in a single process for the lifetime of the window. */
 async function launch() {
+  // Wait for the native event loop before initiating WebView2 navigation.
+  await app.whenReady({ interval: 33 })
+  smokeStep('Application ready')
   mkdirSync(directory, { recursive: true, mode: 0o700 })
   const settings = new Settings(smoke, directory)
   const access = desktopAccess(settings, openBrowser)
   await startBot(settings, access)
-  smokeStep('Loading dashboard')
   view.loadUrlWithHeaders(origin + '/', [{ key: 'X-Floppy-Launch', value: access.launch }])
+  smokeStep('Requested dashboard')
 }
 
 launch().catch(error => {
