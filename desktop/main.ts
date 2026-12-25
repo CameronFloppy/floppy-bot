@@ -1,6 +1,6 @@
 import { Application } from '@webviewjs/webview'
 import { execFile } from 'node:child_process'
-import { mkdirSync, mkdtempSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -23,8 +23,16 @@ async function openBrowser(url: string) {
     ['url.dll,FileProtocolHandler', url], { windowsHide: true })
 }
 
+// A packaged Windows GUI has no console. Keep fixed milestones even if native startup blocks.
+function smokeStep(message: string) {
+  if (smoke && process.env.RUNNER_TEMP) {
+    appendFileSync(join(process.env.RUNNER_TEMP, 'floppy-smoke.log'), `${Date.now()} ${message}\n`)
+  }
+}
+
 process.umask(0o077)
 process.env.WEBVIEW2_USER_DATA_FOLDER = join(directory, 'WebView2')
+smokeStep('Creating application')
 const app = new Application()
 if (mac) app.setMenu({ items: [
   { label: 'Floppy Bot', submenu: { items: [{ role: 'hide' }, { role: 'quit' }] } },
@@ -37,6 +45,7 @@ if (process.platform === 'win32') {
   window.setWindowIcon(icon)
   window.setTaskbarIcon(icon)
 }
+smokeStep('Creating webview')
 const view = window.createWebview({
   incognito: true, enableDevtools: false, enableDragRegionHelpers: false,
   navigationHandler(url) {
@@ -55,13 +64,28 @@ app.on('application-close-requested', () => {
   app.exit()
   setImmediate(() => process.exit(smoke ? 1 : 0))
 })
+// Let the native event pump finish the IPC callback before disposing the window.
+function finishSmoke(code: number) {
+  setImmediate(() => {
+    smokeStep('Closing application')
+    app.exit()
+    smokeStep('Exiting with code ' + code)
+    process.exit(code)
+  })
+}
+
 // Native CI must reach the authenticated, rendered first-run screen without any live accounts.
 if (smoke) {
-  setTimeout(() => process.exit(1), 30000)
+  smokeStep('Webview created')
+  const timeout = setTimeout(() => finishSmoke(1), 30000)
   view.onIpcMessage(({ body }) => {
-    if (body.toString() === 'ready') setImmediate(() => process.exit(0))
+    if (body.toString() !== 'ready') return
+    clearTimeout(timeout)
+    smokeStep('Setup rendered')
+    finishSmoke(0)
   })
   view.on('page-load-finished', () => {
+    smokeStep('Page loaded')
     view.evaluateScript("setInterval(() => { if (document.body.classList.contains('onboarding') && document.querySelector('header img')?.naturalWidth) window.ipc.postMessage('ready') }, 200)")
   })
 }
@@ -73,11 +97,12 @@ async function launch() {
   const settings = new Settings(smoke, directory)
   const access = desktopAccess(settings, openBrowser)
   await startBot(settings, access)
+  smokeStep('Loading dashboard')
   view.loadUrlWithHeaders(origin + '/', [{ key: 'X-Floppy-Launch', value: access.launch }])
 }
 
 launch().catch(error => {
-  if (smoke) process.exit(1)
+  if (smoke) return finishSmoke(1)
   const message = error.code === 'EADDRINUSE'
     ? 'Port 8787 is busy. Close any other Floppy Bot window or SSH tunnel using that port and reopen the app.'
     : 'Check that your Floppy Bot data folder is accessible, then reopen the app.'
