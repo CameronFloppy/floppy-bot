@@ -25,6 +25,16 @@ These are private development builds. Windows packages lack a publisher signatur
 
 The desktop app uses a private session for the window. No admin password or configuration file is needed. Port 8787 must be free on the desktop. Close any SSH tunnel forwarding that port before starting. Apple Music sign-in also needs port 8788.
 
+### Desktop updates
+
+Open **Settings → Updates** in a packaged desktop app. It checks public GitHub Releases at launch and every 24 hours by default. Turn off automatic checks to check manually. **Stable** excludes prereleases. **Beta** includes them. Returning to Stable waits for a newer stable version. Local development builds with the same version number do not count as an upgrade.
+
+1. Review the release notes and choose **Download update**. Floppy Bot checks the ZIP against its embedded public key. An unsigned release requires a manual install.
+2. Save edits and finish streaming. Choose **Restart and install** and confirm. Canceling leaves the verified download available until you discard it, change channels or close the app.
+3. Floppy Bot replaces the two Windows binaries or the Mac app bundle in place, runs an offline startup check, then reopens your profile. The app folder must be writable. Windows needs the system tar.exe utility. Your data stays in the separate profile folder.
+
+A failed swap or startup check triggers restoration of the previous app. If installation is interrupted and the app does not reopen, stop any remaining Floppy Bot processes. Inspect the adjacent hidden `.floppy-update-*/previous` folder for original files or reinstall the previous trusted package manually. Keep your current profile and redemption history. The startup check cannot detect problems that only occur after connecting to live accounts.
+
 ## Server setup
 
 Use a recent Docker Compose v2 or newer with optional env file support. Run commands in the project directory. No `.env` is needed for new installations. The dashboard binds to loopback and is intended for one trusted administrator.
@@ -91,11 +101,13 @@ Use the tabs on the left or the section menu on small screens. Each form saves i
 
 | Group | What to set up |
 | --- | --- |
-| Channel | **Twitch channel** connects the broadcaster. **Chat cooldowns** and **Bot account** are optional. |
+| Channel | **Twitch channel** connects the broadcaster. **Chat cooldowns**, **Built-in commands** and **Bot account** are optional. |
 | Rewards | **Channel Points** enables reward access and reward creation. **Webhooks** and **OBS Studio** work independently. Use either, both or neither. |
 | Music | **Song requests** controls the reward, service modes and explicit tracks. Automatic services get their own tabs for sign-in and device or playlist selection. |
 
 **Commands** lets you add, rename, switch off and delete custom replies. Use `{user}` for the viewer's login. Built-ins include `!help`, `!ping`, `!botuptime` and `!sr` when songs are enabled. Default cooldowns are 10 seconds per viewer and 2 seconds across the channel. Set the viewer value to 0 to disable it.
+
+Use the trash can beside a command’s switch and confirm the name to delete it. Deletions persist across restarts. **Settings → Built-in commands → Restore defaults** brings back all deleted built-ins enabled. Existing switches and custom replies stay unchanged. Built-in names remain reserved. Deleting `!sr` only removes the chat reply and leaves song redemptions running. Deleted custom replies cannot be restored this way.
 
 ## Channel Point rewards
 
@@ -177,6 +189,8 @@ Settings, app credentials, grants, webhook URLs, OBS credentials, commands and r
 
 Use Node 24.12+ for the server and Node 26 for desktop builds. The server runs TypeScript directly. Desktop packaging uses esbuild, [Node single executable applications](https://nodejs.org/api/single-executable-applications.html) and [WebviewJS](https://webview.js.org/getting-started/installation/) with the system WebView2 or WebKit engine.
 
+The desktop build uses sharp to size the existing Twitch smile for the Windows executable and macOS app bundle. It uses resedit to embed the Windows icons and app name in the packaged executable. Both tools run only during packaging.
+
 ```sh
 npm ci
 npm run check
@@ -187,6 +201,18 @@ node src/main.ts dashboard
 For a new local preview, run `node src/main.ts setup-code` in a second terminal in the same directory. The optional `node --env-file=.env src/main.ts dashboard` loads legacy settings. Preview uses separate data from Docker. On Windows or macOS, `npm run desktop` starts the live desktop app. Use `npm run build:desktop` to build for that computer in `dist/`.
 
 The **Check and build** workflow runs on pushes, pull requests and manual dispatch. Linux checks types, browser scripts, tests, Compose configurations and the Docker image build. Native jobs package Windows x64 and both Mac architectures. They launch the bundled app with a disposable offline profile and check that first-run setup renders. Download the matching ZIP from the workflow run's **Artifacts** within 14 days. The workflow does not deploy the server or push container images.
+
+### Sign desktop updates
+
+The desktop build embeds `desktop/update-public.pem`. Configure the matching Ed25519 private key as the GitHub Actions repository secret `UPDATE_SIGNING_KEY` before publishing updates. On the machine holding the key, with GitHub CLI authenticated as a repository administrator, run the following from the project root.
+
+```sh
+gh secret set UPDATE_SIGNING_KEY --repo CameronFloppy/floppy-bot < .release-keys/update.pem
+```
+
+Back up the private key securely outside the repository. Never include it in commits, ZIPs, Docker builds, or logs. Keep the public key stable across releases. Losing or changing it requires a manual install to establish a new key.
+
+Only the release job signs the tested ZIPs. It publishes one detached `.sig` per package covering the release tag, file name and SHA-256 digest. A mismatched key stops publication. A missing key emits a warning and preserves manual ZIP releases. These signatures are independent of Windows publisher signing and Mac notarization.
 
 ### Publish a version
 

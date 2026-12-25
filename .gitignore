@@ -5,3 +5,6 @@ data/
 coverage/
 *.log
 dist/
+
+# Local release signing key
+.release-keys/

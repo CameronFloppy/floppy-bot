@@ -2,10 +2,15 @@ import { randomBytes } from 'node:crypto'
 import { callbacks, providerFor, type Settings } from './settings.ts'
 import type { Access } from './access.ts'
 
+export interface UpdateService {
+  status(): object
+  action(input: Record<string, unknown>): Promise<object>
+}
+
 const nonce = () => randomBytes(32).toString('hex')
 
 /** Only the embedded window gets a dashboard session. The system browser receives an OAuth cookie only. */
-export function desktopAccess(settings: Settings, open: (url: string) => Promise<void>) {
+export function desktopAccess(settings: Settings, open: (url: string) => Promise<void>, updates?: UpdateService) {
   const launch = nonce()
   const session = nonce()
   let launched = false
@@ -74,6 +79,6 @@ export function desktopAccess(settings: Settings, open: (url: string) => Promise
       (!settings.attempt || settings.attempt.expires <= Date.now() || (pending && pending.expires <= Date.now()))) return 'expired'
     return result
   }
-  return { launch, authorize, login, status, open }
+  return { launch, authorize, login, status, open, updates }
 }
 export type DesktopAccess = ReturnType<typeof desktopAccess>

@@ -9,6 +9,7 @@
   <script src="/help.js" defer></script>
   <script src="/settings.js" defer></script>
   <script src="/integrations.js" defer></script>
+  <script src="/updates.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -23,6 +24,7 @@
       <button data-page="rewards">Other rewards</button>
       <button data-page="settings">Settings</button>
     </nav>
+    <button id="updateBanner" hidden></button>
     <section class="heading">
       <div><h1>Commands</h1><p id="summary"></p></div>
       <div class="actions">
@@ -75,6 +77,13 @@
               </div>
               <button class="primary">Save cooldowns</button>
             </form>
+          </section>
+          <section id="defaultsPanel" data-group="Channel" class="panel" hidden>
+            <div class="panelTitle"><h2>Built-in commands</h2></div>
+            <p>Restore deleted built-ins and turn them back on. Custom commands and existing switches stay unchanged.</p>
+            <p class="hint" id="missingDefaults" role="status"></p>
+            <div class="connect"><button type="button" id="restoreDefaults" disabled>Restore defaults</button></div>
+            <small>The !sr command appears only when song requests are active.</small>
           </section>
           <section id="botPanel" data-group="Channel" class="panel" hidden>
             <div class="panelTitle"><h2>Bot account</h2><span>Optional</span></div>
@@ -254,6 +263,29 @@
               <button class="primary">Save playlist</button>
             </form>
           </section>
+          <section id="updatesPanel" data-group="Desktop" class="panel" hidden>
+            <div class="panelTitle"><h2>Updates</h2><span id="installedVersion"></span></div>
+            <p id="updateStatus" role="status"></p>
+            <small id="updateTime"></small>
+            <div class="connect">
+              <button id="checkUpdates">Check for updates</button>
+              <button id="downloadUpdate" class="primary" hidden>Download update</button>
+              <button id="discardUpdate" hidden>Discard download</button>
+              <button id="installUpdate" class="primary" hidden>Restart and install</button>
+            </div>
+            <p id="updateError" role="alert"></p>
+            <div id="releaseDetails" class="divider" hidden>
+              <h3>Release notes</h3>
+              <p id="releaseNotes"></p>
+            </div>
+            <div class="divider">
+              <label class="check"><input id="autoUpdates" type="checkbox"> Check on launch and every 24 hours</label>
+              <label>Update channel
+                <select id="updateChannel"><option value="stable">Stable</option><option value="beta">Beta</option></select>
+              </label>
+              <small>Beta includes pre-release builds. Switching back to Stable won’t downgrade your app.</small>
+            </div>
+          </section>
         </div>
       </div>
       <button id="skipSetup" hidden>Explore the dashboard</button>
@@ -267,6 +299,22 @@
     </div>
     <footer>Floppy Bot · Private dashboard<br>Development was AI-assisted. No AI-generated media was used in this version of Floppy Bot.</footer>
   </main>
+  <template id="deleteButton">
+    <button type="button" class="deleteCommand" aria-haspopup="dialog">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7M14 10v7"/>
+      </svg>
+    </button>
+  </template>
+  <dialog id="deleteDialog" aria-labelledby="deleteTitle" aria-describedby="deleteWarning">
+    <h2 id="deleteTitle">Delete <code id="deleteName"></code>?</h2>
+    <p id="deleteWarning"></p>
+    <div id="deleteError" role="alert"></div>
+    <div class="actions">
+      <button type="button" id="cancelDelete" autofocus>Cancel</button>
+      <button type="button" id="confirmDelete">Delete command</button>
+    </div>
+  </dialog>
   <dialog id="commandDialog" aria-labelledby="title">
     <form>
       <h2 id="title">New command</h2>
@@ -278,13 +326,22 @@
       <div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary">Save command</button></div>
     </form>
   </dialog>
+  <template id="guide-updates" data-title="Update the desktop app">
+    <ol>
+      <li>Check for updates and review the release notes. Automatic checks only contact GitHub for release information.</li>
+      <li>Download the update. Floppy Bot verifies its signature and holds it until you restart or close the app.</li>
+      <li>Finish streaming and save your edits. Choose <b>Restart and install</b> when you’re ready for chat and rewards to disconnect briefly.</li>
+    </ol>
+    <p>Settings and connected accounts stay in your desktop profile. If the startup test fails, Floppy Bot restores the previous app.</p>
+  </template>
   <template id="guide-commands" data-title="Add a chat command">
     <ol>
       <li>Choose <b>+ New command</b>. Enter a short trigger such as <b>!hello</b>. Use letters, numbers or underscores after the exclamation mark.</li>
       <li>Write one line of up to 400 characters. Try <b>Welcome, {user}!</b> to greet the viewer by their Twitch login. Replies cannot start with an exclamation mark.</li>
       <li>Leave <b>Enabled</b> checked and save. When the bot is live and connected, send <b>!hello</b> in your Twitch chat.</li>
     </ol>
-    <p class="guideTip">No reply? Check the switch beside the command, then wait for the cooldown under Settings → Chat cooldowns. Preview mode keeps chat offline. Built-in commands can only be switched on or off.</p>
+    <p class="guideTip">No reply? Check the switch beside the command, then wait for the cooldown under Settings → Chat cooldowns. Preview mode keeps chat offline.</p>
+    <p>To remove a command, choose the trash can beside its switch, check the name and select <b>Delete command</b>. You can restore deleted built-ins under <b>Settings → Built-in commands</b>. Deleting a custom reply is permanent.</p>
   </template>
   <template id="guide-songs" data-title="Review a song request">
     <ol>
@@ -321,6 +378,10 @@
       <li>Select <b>Save cooldowns</b>. The new limits apply immediately.</li>
     </ol>
     <p class="guideTip">With the defaults, if Alex gets a reply now, Sam can get one after 2 seconds. Alex has to wait 10 seconds. The bot ignores commands sent too early.</p>
+  </template>
+  <template id="guide-defaults" data-title="Restore built-in commands">
+    <p>Review the missing commands and select <b>Restore defaults</b> to bring them all back. Restored commands are enabled immediately. Existing commands keep their current switches.</p>
+    <p class="guideTip">Built-in names stay reserved after deletion. Removing <b>!sr</b> only removes its chat reply. To change how the bot handles song requests, open <b>Settings → Song requests</b>.</p>
   </template>
   <template id="guide-bot" data-title="Use a different chat name">
     <ol>

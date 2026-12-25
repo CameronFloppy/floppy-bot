@@ -7,7 +7,13 @@ import { promisify } from 'node:util'
 import { asset } from '../src/assets.ts'
 import { startBot } from '../src/bot.ts'
 import { desktopAccess } from '../src/desktop-access.ts'
+import { isSea } from 'node:sea'
+import { desktopUpdates } from './updates.ts'
+import { cleanupInstaller, installUpdate } from './install.ts'
 import { Settings } from '../src/settings.ts'
+
+declare const DESKTOP_VERSION: string
+declare const UPDATE_PUBLIC_KEY: string
 
 const mac = process.platform === 'darwin'
 const origin = 'http://127.0.0.1:8787'
@@ -112,8 +118,17 @@ async function launch() {
   }
   mkdirSync(directory, { recursive: true, mode: 0o700 })
   const settings = new Settings(smoke, directory)
-  const access = desktopAccess(settings, openBrowser)
+  const updates = isSea() && !smoke ? desktopUpdates({
+    directory, version: DESKTOP_VERSION, target: process.platform + '-' + process.arch,
+    publicKey: UPDATE_PUBLIC_KEY, install: installUpdate, rollback: process.argv.includes('--rolled-back')
+  }) : undefined
+  const access = desktopAccess(settings, openBrowser, updates)
   await startBot(settings, access)
+  updates?.start()
+  const updated = process.argv.findIndex(value => ['--updated', '--rolled-back'].includes(value))
+  if (updates && updated >= 0) {
+    setTimeout(() => { void cleanupInstaller(process.argv[updated + 1]).catch(() => {}) }, 5000)
+  }
   view.loadUrlWithHeaders(origin + '/', [{ key: 'X-Floppy-Launch', value: access.launch }])
   smokeStep('Requested dashboard')
 }

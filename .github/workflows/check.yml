@@ -99,6 +99,9 @@ jobs:
           codesign --verify --deep --strict "Floppy Bot.app"
           "./Floppy Bot.app/Contents/MacOS/Floppy Bot" --smoke-test
           ditto -c -k --sequesterRsrc . "../../Floppy-Bot-${{ matrix.target }}.zip"
+      - name: Verify update extraction and installer handshake
+        timeout-minutes: 2
+        run: node test/desktop-archive.ts
       - uses: actions/upload-artifact@v7
         with:
           name: Floppy-Bot-${{ matrix.target }}
@@ -117,12 +120,29 @@ jobs:
       group: release-${{ needs.check.outputs.tag }}
       cancel-in-progress: false
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           pattern: Floppy-Bot-*.zip
           path: packages
           merge-multiple: true
           skip-decompress: true
+      - name: Validate and sign desktop archives
+        env:
+          TAG: ${{ needs.check.outputs.tag }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          assets=(packages/Floppy-Bot-{win32-x64,darwin-arm64,darwin-x64}.zip)
+          for asset in "${assets[@]}"; do
+            unzip -tq "$asset"
+          done
+          if [[ -n "$UPDATE_SIGNING_KEY" ]]; then
+            node desktop/sign.mjs "$TAG" "${assets[@]}"
+          else
+            echo "::warning::No UPDATE_SIGNING_KEY configured. This release will require manual installation."
+          fi
       - name: Publish the tested packages with generated release notes
         shell: bash
         env:
@@ -136,9 +156,9 @@ jobs:
             exit 0
           fi
           assets=(packages/Floppy-Bot-{win32-x64,darwin-arm64,darwin-x64}.zip)
-          for asset in "${assets[@]}"; do
-            unzip -tq "$asset"
-          done
+          if [[ -f "${assets[0]}.sig" ]]; then
+            assets+=("${assets[@]/%/.sig}")
+          fi
           flags=()
           if [[ "${TAG%%+*}" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$TAG" --target "$GITHUB_SHA" --title "Floppy Bot $TAG" \

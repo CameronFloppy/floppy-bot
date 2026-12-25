@@ -121,7 +121,7 @@ function setupHint(id) {
     if (needsRewards) return hint('Sign in again as the broadcaster to grant reward access.')
     return hint('Your channel is linked. You can skip registration.')
   }
-  if (id === 'chat') return
+  if (id === 'chat' || id === 'defaults' || id === 'updates') return
   if (!broadcaster) return hint('Connect the account that owns the channel first.', 'channel')
   if (id === 'bot') return
   if (!preferences.rewards) return hint('Enable Channel Points and save to use rewards.', 'points')
@@ -295,6 +295,7 @@ function showSettings(data, tab = activeTab) {
     showMusic()
   }
   showServiceTabs(data)
+  showUpdates(data.updates)
   selectSettingsTab(onboarding ? 'channel' : tab)
   document.querySelector('#choosePlaylists').disabled = !data.appleRenewal
   document.querySelector('#chooseYoutube').disabled = !data.youtube

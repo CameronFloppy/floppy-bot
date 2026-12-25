@@ -4,6 +4,9 @@ import { rewardControls } from '../src/rewards.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { Commands, createChatHandler } from '../src/chat.ts'
 import { History } from '../src/history.ts'
 import { dashboard } from '../src/admin.ts'
@@ -28,9 +31,59 @@ test('live command changes, substitutions and both cooldowns', () => {
   assert.doesNotMatch(reply('cam', '!help', 12000)!, /!hello|!sr/)
   assert.equal(reply('cam', '!hello', 30000), undefined)
   assert.throws(() => commands.save(hello))
-  assert.throws(() => commands.remove('!ping'))
+  commands.remove('!ping')
+  assert.equal(reply('cam', '!ping', 40000), undefined)
+  assert.doesNotMatch(reply('cam', '!help', 40000)!, /!ping/)
   assert.throws(() => commands.save({ ...hello, name: '!bad name' }))
   assert.throws(() => commands.save({ ...hello, response: '!ping' }))
+})
+
+test('deleting every built-in survives restart and restoring brings back dynamic chat replies', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'floppy-commands-'))
+  const path = join(directory, 'commands.sqlite')
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const original = new Commands(path, true)
+  const defaults = original.list()
+  for (const command of defaults) original.remove(command.name)
+  original.db.close()
+
+  const reopened = new Commands(path, true)
+  assert.deepEqual(reopened.list(), [])
+  assert.equal(reopened.missingDefaults().length, defaults.length)
+  const reply = createChatHandler(reopened, 0)
+  assert.equal(reply('cam', '!help'), undefined)
+  assert.equal(reply('cam', '!botuptime'), undefined)
+  assert.throws(() => reopened.save({ ...hello, name: '!HELP' }), /reserved/)
+  reopened.restoreDefaults()
+  assert.deepEqual(reopened.list(), defaults)
+  assert.match(reply('cam', '!help', 0)!, /!ping/)
+  assert.equal(reply('cam', '!botuptime', 120000), 'Bot online for 2 minutes.')
+  reopened.db.close()
+
+  const restored = new Commands(path, true)
+  assert.deepEqual(restored.list(), defaults)
+  restored.db.close()
+})
+
+test('restore preserves disabled switches, custom replies and song availability', () => {
+  const commands = new Commands(':memory:', false)
+  assert.deepEqual(commands.missingDefaults(), [])
+  const disabled = { ...commands.list().find(c => c.name === '!ping')!, enabled: false }
+  commands.save(disabled, '!ping')
+  commands.save(hello)
+  commands.songsEnabled = true
+  commands.remove('!sr')
+  commands.songsEnabled = false
+  assert.deepEqual(commands.missingDefaults(), ['!sr'])
+  assert.throws(() => commands.save({ ...hello, name: '!sr' }, '!hello'), /reserved/)
+  commands.restoreDefaults()
+  commands.restoreDefaults()
+  assert.deepEqual(commands.missingDefaults(), [])
+  assert.equal(commands.list().some(c => c.name === '!sr'), false)
+  assert.deepEqual(commands.list().find(c => c.name === '!ping'), disabled)
+  assert.equal(commands.list().find(c => c.name === '!hello')?.response, hello.response)
+  commands.songsEnabled = true
+  assert.equal(commands.list().find(c => c.name === '!sr')?.enabled, true)
 })
 
 test('admin API updates chat immediately and requires authentication and same origin', async t => {
@@ -54,6 +107,17 @@ test('admin API updates chat immediately and requires authentication and same or
   assert.equal((await fetch(url, init)).status, 200)
   assert.equal(createChatHandler(commands)('amy', '!hello'), 'Welcome amy')
   assert.equal((await fetch(url + '/!hello', { method: 'DELETE', headers })).status, 200)
+  assert.equal(createChatHandler(commands)('amy', '!hello'), undefined)
+  const remove = await fetch(url + '/!ping', { method: 'DELETE', headers })
+  assert.deepEqual((await remove.json()).missingDefaults, ['!ping'])
+  const restore = url + '/restore-defaults'
+  assert.equal((await fetch(restore, { method: 'POST' })).status, 401)
+  assert.equal((await fetch(restore, { headers })).status, 404)
+  assert.equal((await fetch(restore, { method: 'POST', headers: { ...headers, origin: 'https://example.org' } })).status, 403)
+  assert.equal(createChatHandler(commands)('amy', '!ping'), undefined)
+  const result = await fetch(restore, { method: 'POST', headers })
+  assert.deepEqual((await result.json()).missingDefaults, [])
+  assert.equal(createChatHandler(commands)('amy', '!ping'), 'Pong!')
   assert.equal(createChatHandler(commands)('amy', '!hello'), undefined)
 })
 
