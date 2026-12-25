@@ -53,6 +53,33 @@ function edit(command) {
   $('#name').focus()
 }
 
+/** Keep the selected command fixed even if the dashboard refreshes while the dialog is open. */
+const deleteDialog = $('#deleteDialog')
+const confirmDelete = $('#confirmDelete')
+const cancelDelete = $('#cancelDelete')
+cancelDelete.onclick = () => deleteDialog.close()
+deleteDialog.oncancel = event => {
+  if (confirmDelete.disabled) event.preventDefault()
+}
+
+function askToDelete(name) {
+  $('#deleteName').textContent = name
+  $('#deleteError').textContent = ''
+  confirmDelete.onclick = async () => {
+    confirmDelete.disabled = cancelDelete.disabled = true
+    try {
+      await load('DELETE', name)
+      deleteDialog.close()
+      $('#create').focus()
+    } catch (error) {
+      $('#deleteError').textContent = error.message
+    } finally {
+      confirmDelete.disabled = cancelDelete.disabled = false
+    }
+  }
+  deleteDialog.showModal()
+}
+
 /** Render a switch and editing controls for each command. */
 function commandRow(command) {
   const row = element('div', '', 'row')
@@ -62,10 +89,10 @@ function commandRow(command) {
   if (!command.builtin) {
     const change = element('button', 'Edit')
     change.onclick = () => edit(command)
-    const remove = element('button', 'Delete')
-    remove.onclick = () => {
-      if (confirm('Delete ' + command.name + '?')) load('DELETE', command.name).catch(report)
-    }
+    const remove = $('#deleteButton').content.firstElementChild.cloneNode(true)
+    remove.title = 'Delete ' + command.name
+    remove.setAttribute('aria-label', remove.title)
+    remove.onclick = () => askToDelete(command.name)
     actions.append(change, remove)
   }
   const toggle = element('button')

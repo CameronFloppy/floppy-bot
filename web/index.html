@@ -292,6 +292,22 @@
     </div>
     <footer>Floppy Bot · Private dashboard<br>Development was AI-assisted. No AI-generated media was used in this version of Floppy Bot.</footer>
   </main>
+  <template id="deleteButton">
+    <button type="button" class="deleteCommand" aria-haspopup="dialog">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7M14 10v7"/>
+      </svg>
+    </button>
+  </template>
+  <dialog id="deleteDialog" aria-labelledby="deleteTitle" aria-describedby="deleteWarning">
+    <h2 id="deleteTitle">Delete <code id="deleteName"></code>?</h2>
+    <p id="deleteWarning">This permanently removes the command and its reply. You can turn it off instead to keep it for later.</p>
+    <div id="deleteError" role="alert"></div>
+    <div class="actions">
+      <button type="button" id="cancelDelete" autofocus>Cancel</button>
+      <button type="button" id="confirmDelete">Delete command</button>
+    </div>
+  </dialog>
   <dialog id="commandDialog" aria-labelledby="title">
     <form>
       <h2 id="title">New command</h2>
@@ -318,6 +334,7 @@
       <li>Leave <b>Enabled</b> checked and save. When the bot is live and connected, send <b>!hello</b> in your Twitch chat.</li>
     </ol>
     <p class="guideTip">No reply? Check the switch beside the command, then wait for the cooldown under Settings → Chat cooldowns. Preview mode keeps chat offline. Built-in commands can only be switched on or off.</p>
+    <p>To remove a custom command, choose the trash can beside its switch, check the command name and select <b>Delete command</b>.</p>
   </template>
   <template id="guide-songs" data-title="Review a song request">
     <ol>
