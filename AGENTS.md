@@ -12,6 +12,8 @@ This project is a private single-channel Twitch chat and rewards bot with a dedi
 - Persist settings.json, provider app files and OAuth grants in the existing private data volume. Twitch broadcaster, separate bot, Spotify, YouTube and Apple Music use twitch.json, twitch-bot.json, spotify.json, youtube.json and apple.json. Avoid concurrent processes rotating tokens on the same volume. Never return credential files via the dashboard. Preserve one-time browser-bound state and fixed provider callback origins.
 - Application credential pairs in the environment override GUI app settings. Saved preferences supersede behavioral environment defaults. Keep preview and production credentials separate when testing. Use browser fixtures and mocked providers for OAuth testing.
 
+- web/settings.js builds the grouped settings tabs and compact menu from the panels in web/index.html. Keep each preferences form independent and submit only its own fields. Reuse the channel and service controls during first launch. web/integrations.js manages the separate Webhooks and OBS Studio forms with one mapping per reward. web/help.js renders local guide templates on both the dashboard and server setup screen. Mark only public commands or redirect addresses for copying. Keep the dashboard and desktop asset lists in sync.
+
 ## Desktop and integrations
 
 - Preserve the AI-assisted development disclosure in the dashboard and README. Use only the original Twitch `:)` emote in web/twitch-smile.png for branding. Do not add AI-generated media.

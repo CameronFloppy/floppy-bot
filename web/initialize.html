@@ -6,6 +6,7 @@
   <title>Set up Floppy Bot</title>
   <link rel="icon" type="image/png" href="/twitch-smile.png">
   <link rel="stylesheet" href="/style.css">
+  <script src="/help.js" defer></script>
   <script src="/initialize.js" defer></script>
 </head>
 <body>
@@ -14,11 +15,9 @@
     <h1>Create your admin password</h1>
     <p>Protect this dashboard before connecting your accounts.</p>
     <form class="panel">
-      <p>Run this in the project folder on your server. The code is valid for 10 minutes.</p>
-      <code>docker compose exec bot node src/main.ts setup-code</code>
-      <details><summary>Running a Compose preview?</summary><code>docker compose run --rm bot setup-code</code></details>
-      <details><summary>Running without Docker?</summary><code>node src/main.ts setup-code</code></details>
-      <label>Setup code<input name="code" required autocomplete="one-time-code" maxlength="16" pattern="[0-9a-f]{16}"></label>
+      <p>Get a one-time code on the server. It expires in 10 minutes.</p>
+      <button class="guideButton" id="codeHelp" type="button" aria-haspopup="dialog">How do I get a code?</button>
+      <label>Setup code<input name="code" required autocomplete="one-time-code" maxlength="16" pattern="[0-9a-f]{16}" title="Enter the 16 characters from your newest setup code."></label>
       <label>Admin password<input name="password" required type="password" autocomplete="new-password" minlength="16" maxlength="128" pattern="[!-~]{16,128}"></label>
       <small>Use 16–128 printable ASCII characters without spaces. Save it in your password manager.</small>
       <label>Confirm password<input name="confirm" required type="password" autocomplete="new-password"></label>
@@ -28,5 +27,23 @@
     <p>When prompted, sign in as <strong>admin</strong> with your new password.</p>
     <footer>Development was AI-assisted. No AI-generated media was used in this version of Floppy Bot.</footer>
   </main>
+  <template id="guide-server" data-title="Get your setup code">
+    <p>Leave this page open. In a second terminal on the server, open your Floppy Bot project folder. Run the one command that matches how you started the bot.</p>
+    <h3>Docker Compose · Live</h3>
+    <code data-copy="live command">docker compose exec bot node src/main.ts setup-code</code>
+    <h3>Docker Compose · Preview</h3>
+    <code data-copy="preview command">docker compose run --rm bot setup-code</code>
+    <h3>Node.js without Docker</h3>
+    <code data-copy="Node command">node src/main.ts setup-code</code>
+    <p>Paste the 16 characters from the terminal into <b>Setup code</b>. Create a password, then sign in as <b>admin</b> with that password.</p>
+    <p class="guideTip">Use the newest code within 10 minutes. Running the command again replaces the previous code. Keep it private.</p>
+  </template>
+  <dialog id="helpDialog" aria-labelledby="helpTitle">
+    <div class="guideHeading">
+      <h2 id="helpTitle" tabindex="-1"></h2>
+      <button type="button">Close</button>
+    </div>
+    <div class="guideBody" role="region" aria-labelledby="helpTitle" tabindex="0"></div>
+  </dialog>
 </body>
 </html>

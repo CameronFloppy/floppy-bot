@@ -179,7 +179,7 @@ export class Settings {
   }
 
   /** Validate all user-editable options and keep server-only values out of the settings file. */
-  update(input: Preferences) {
+  update(input: Partial<Preferences>) {
     const { rewards, separateBot, explicit, device, songReward, userCooldown, globalCooldown,
       spotifyMode, appleMode, youtubeMode, amazonMode, playlist, youtubeList, defaultService } = { ...this.preferences, ...input }
     if (!['off', 'manual'].includes(amazonMode) || !['spotify', 'apple', 'youtube', 'amazon'].includes(defaultService) ||

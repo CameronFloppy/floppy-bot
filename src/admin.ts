@@ -12,7 +12,7 @@ import type { Commands } from './chat.ts'
 /** Serve only the dashboard assets and authenticated, same-origin command edits. */
 export function dashboard(commands: Commands, history: History, authorize: Access, online: () => boolean, settings: Settings, getControls: () => Controls | undefined = () => undefined, desktop?: DesktopAccess) {
   const assets = new Map([
-    ['/', 'text/html'], ['/app.js', 'text/javascript'], ['/integrations.js', 'text/javascript'],
+    ['/', 'text/html'], ['/app.js', 'text/javascript'], ['/help.js', 'text/javascript'], ['/integrations.js', 'text/javascript'],
     ['/settings.js', 'text/javascript'], ['/style.css', 'text/css'], ['/twitch-smile.png', 'image/png']
   ])
   return createServer(async (req, res) => {

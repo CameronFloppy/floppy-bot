@@ -34,7 +34,8 @@ export function serverAccess(directory: string, password: string | undefined, re
   let busy = false
   const setupAssets = new Map([
     ['/', 'text/html; charset=utf-8'], ['/style.css', 'text/css; charset=utf-8'],
-    ['/initialize.js', 'text/javascript; charset=utf-8'], ['/twitch-smile.png', 'image/png']
+    ['/initialize.js', 'text/javascript; charset=utf-8'], ['/help.js', 'text/javascript; charset=utf-8'],
+    ['/twitch-smile.png', 'image/png']
   ])
 
   async function authorize(req: IncomingMessage, res: ServerResponse) {

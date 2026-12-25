@@ -71,9 +71,9 @@ After Twitch connects, look for **Connected**, send `!ping` in chat and expect *
 
 1. Register a **confidential** application in the [Twitch developer console](https://dev.twitch.tv/console/apps). Each installation uses its own application. Enter the exact redirect URL shown below.
 2. On the welcome screen, enter your client ID and secret and select **Save Twitch app**. The bot keeps them in its private data folder.
-3. If your channel supports Channel Points, check **Enable Channel Points and reward actions**. Choose any music services you want or leave them off. Select **Sign in with Twitch** and approve the broadcaster account. Live mode starts after authorization. Check the account shown in **Settings**.
-4. Optional separate chat account — switch Twitch accounts in the same browser and select **Connect separate bot**. To return to the broadcaster, clear **Reply as the separate bot** and save. If the selected bot loses authorization, chat pauses.
-5. To enable rewards later, select **Monitor and manage rewards**, save and sign in as the broadcaster again. Chat uses `user:read:chat` and `user:write:chat`. Rewards add `channel:manage:redemptions` on the broadcaster.
+3. If your channel supports Channel Points, check **Enable Channel Points and reward actions**. Choose any music services you want or leave them off. Select **Sign in with Twitch** and approve the broadcaster account. Live mode starts after authorization. Check the account shown in **Settings → Twitch channel**. This is the only required connection for chat.
+4. Optional separate chat account — switch Twitch accounts in the same browser and select **Settings → Bot account → Connect separate bot**. To return to the broadcaster, clear **Reply as the separate bot** and save. If the selected bot loses authorization, chat pauses.
+5. To enable rewards later, open **Settings → Channel Points**, select **Monitor and manage rewards**, save and sign in again under **Twitch channel**. Chat uses `user:read:chat` and `user:write:chat`. Rewards add `channel:manage:redemptions` on the broadcaster.
 
 | Provider | Exact OAuth redirect URL |
 | --- | --- |
@@ -83,11 +83,23 @@ After Twitch connects, look for **Connected**, send `!ping` in chat and expect *
 
 For a server, begin authorization on the matching hostname. Spotify uses the numeric loopback address. You may need to sign into the dashboard again. Use the same browser profile from start to finish and finish one sign-in at a time.
 
+### Settings tabs
+
+Select **Setup guide** on the welcome screen or any settings tab for step-by-step instructions. The guide can take you to a missing prerequisite. Use **Copy** for redirect addresses, or **How do I get a code?** on a new server for the setup command. **How it works** explains commands and how to review song requests and other rewards. Close a guide with **Close** or Escape to continue editing.
+
+Use the tabs on the left or the section menu on small screens. Each form saves independently. A dot marks a tab with unsaved preferences. Switching tabs keeps those edits until you reload or leave the page. Save them before starting a browser sign-in.
+
+| Group | What to set up |
+| --- | --- |
+| Channel | **Twitch channel** connects the broadcaster. **Chat cooldowns** and **Bot account** are optional. |
+| Rewards | **Channel Points** enables reward access and reward creation. **Webhooks** and **OBS Studio** work independently. Use either, both or neither. |
+| Music | **Song requests** controls the reward, service modes and explicit tracks. Automatic services get their own tabs for sign-in and device or playlist selection. |
+
 **Commands** lets you add, rename, switch off and delete custom replies. Use `{user}` for the viewer's login. Built-ins include `!help`, `!ping`, `!botuptime` and `!sr` when songs are enabled. Default cooldowns are 10 seconds per viewer and 2 seconds across the channel. Set the viewer value to 0 to disable it.
 
 ## Channel Point rewards
 
-**Settings → Reward actions → Create a Twitch reward this app can fulfill** is available in live mode after granting reward access. Enter a title and point cost. For a song reward, check **Song request** to require text input and a 60-second cooldown. Confirm the channel and select **Create on Twitch** only when ready. This immediately creates an enabled reward. If the response is uncertain, check Twitch before trying again.
+**Settings → Channel Points → Create a Twitch reward this app can fulfill** is available in live mode after granting reward access. Enter a title and point cost. For a song reward, check **Song request** to require text input and a 60-second cooldown. Confirm the channel and select **Create on Twitch** only when ready. This immediately creates an enabled reward. If the response is uncertain, check Twitch before trying again.
 
 - Assign one action per reward. Use **Find custom rewards** to see the queue behavior, or leave a reward unassigned for manual handling. A selected song reward is reserved for music.
 - **Auto-fulfill** means the bot can mark a successful action fulfilled, removing it from the Twitch queue. Only the [Twitch application that created a reward](https://dev.twitch.tv/docs/api/reference/channel-points) can change its redemption status. **Resolve in Twitch** rewards still trigger actions but require manual resolution there. **Skips queue** rewards are already fulfilled by Twitch.
@@ -96,7 +108,7 @@ For a server, begin authorization on the matching hostname. Spotify uses the num
 
 ## Song requests
 
-Choose **Off**, **Manual review** or the supported automatic mode for each service under **Settings → Song requests**. Save preferences first to reveal the relevant connection forms. Manual review needs no music account. In **Songs**, inspect the request, open the music service if wanted and select **Fulfill** or **Refund**. Check for a prior write before acting on any **Check queue** entry.
+Choose **Off**, **Manual review** or the supported automatic mode for each service under **Settings → Song requests**. Select **Save song requests** to reveal a separate tab for each automatic service. Manual review needs no music account. In **Songs**, inspect the request, open the music service if wanted and select **Fulfill** or **Refund**. Check for a prior write before acting on any **Check queue** entry.
 
 | Service | Manual input | Automatic destination |
 | --- | --- | --- |
@@ -107,43 +119,43 @@ Choose **Off**, **Manual review** or the supported automatic mode for each servi
 
 You can mix modes. A recognized link selects its service. Artist and title text uses **Default for artist and title requests**. One request goes to one service. Automatic searches take the first match. Unsupported links and invalid searches can be refunded. A playlist addition does not start playback. Keep listening private and exclude music from broadcasts and recordings. Review the [Spotify queue policy](https://developer.spotify.com/documentation/web-api/reference/add-to-queue).
 
-**Finish setup after connecting the services below.** Use **Find eligible rewards** to pick an app-owned text reward with queueing enabled. Save preferences. This can process pending requests immediately. Clear **Song reward ID** and save to stop song processing. The journal records an attempt before writing to a service. If a song write succeeds but Twitch is unavailable, only the Twitch status update is retried.
+**Finish setup after connecting the services below.** Return to **Settings → Song requests** and use **Find eligible rewards** to pick an app-owned text reward with queueing enabled. Select **Save song requests**. This can process pending requests immediately. Clear **Song reward ID** and save to stop song processing. The journal records an attempt before writing to a service. If a song write succeeds but Twitch is unavailable, only the Twitch status update is retried.
 
 ### Spotify
 
-1. In the [Spotify developer dashboard](https://developer.spotify.com/dashboard), create a Web API app with the numeric redirect above. Enter the app ID and secret in Settings and sign in with Spotify.
+1. In the [Spotify developer dashboard](https://developer.spotify.com/dashboard), create a Web API app with the numeric redirect above. Enter the app ID and secret under **Settings → Spotify** and sign in with Spotify.
 2. Start playback on the desired device and select **Find devices**. Choose its unique active name and save. Floppy Bot never transfers playback. Unavailable devices and rejected requests can result in refunds.
 3. Keep **Allow explicit tracks** off to reject explicit or unrated Spotify results. Renew the connection by the date shown in Settings.
 
 ### Apple Music
 
 1. For automatic additions, use an Apple Music subscription and [Apple Developer](https://developer.apple.com/account/) access. Register a Media Services ID, configure a MusicKit key and securely retain the downloaded `.p8` file. See Apple's [developer token guide](https://developer.apple.com/documentation/applemusicapi/generating-developer-tokens).
-2. Under **Apple Music**, enter the Team ID and Key ID, choose the key file and select **Connect Apple Music**. The bot uses the key to sign tokens and does not save the key. On a server, follow the sign-in link. Allow the Apple pop-up and authorize in the browser within ten minutes.
+2. Under **Settings → Apple Music**, enter the Team ID and Key ID, choose the key file and select **Connect Apple Music**. The bot uses the key to sign tokens and does not save the key. On a server, follow the sign-in link. Allow the Apple pop-up and authorize in the browser within ten minutes.
 3. Create a playlist in your library, choose **Find Apple Music playlists**, select the editable playlist and save. The bot uses Apple's [playlist API](https://developer.apple.com/documentation/applemusicapi/add-tracks-to-a-library-playlist). Repeat sign-in by the renewal date or if access is revoked.
 
 ### YouTube Music
 
 1. In [Google Cloud](https://console.cloud.google.com/apis/credentials), enable YouTube Data API v3, configure the consent screen and add your account as a test user if necessary. Create a **Web application** OAuth client with the Google redirect above.
-2. Save its ID and secret in Settings. Sign in with Google and grant playlist access. Create a regular playlist in YouTube, choose **Find YouTube playlists**, select it and save.
+2. Save its ID and secret under **Settings → YouTube Music**. Sign in with Google and grant playlist access. Create a regular playlist in YouTube, choose **Find YouTube playlists**, select it and save.
 3. The [YouTube playlist API](https://developers.google.com/youtube/data/docs/playlistItems/insert) adds public music-category videos. Availability in YouTube Music varies. YouTube has no reliable clean-lyrics flag, so automatic requests stay in review unless **Allow explicit tracks** is enabled. This preference affects all services.
 
 ## Home Assistant and webhooks
 
 1. Create an automation in Home Assistant with a [Webhook trigger](https://www.home-assistant.io/triggers/webhook/). Use an unpredictable ID, keep local-only access enabled and allow POST. Choose a safe action such as flashing a light. Avoid actions that affect safety or security.
-2. In **Settings → Reward actions**, select **Find custom rewards**, choose a reward and **Send a webhook**. Paste the complete URL, for example `http://homeassistant.local:8123/api/webhook/YOUR_RANDOM_ID`. Use an address reachable from the bot or container. For other services use their JSON webhook URL. Keep the URL secret.
-3. Select **Save action**. New redemptions send one JSON POST with `redemption_id`, `reward_id`, `title`, `cost` and `redeemed_at`. Use `trigger.json.title` in Home Assistant. No viewer input is sent. Only HTTP 2xx counts as success. The bot rejects redirects and does not retry a timeout.
+2. In **Settings → Webhooks**, select **Find custom rewards** and choose a reward. Paste the complete URL, for example `http://homeassistant.local:8123/api/webhook/YOUR_RANDOM_ID`. Use an address reachable from the bot or container. For other services use their JSON webhook URL. Keep the URL secret.
+3. Select **Save webhook**. New redemptions send one JSON POST with `redemption_id`, `reward_id`, `title`, `cost` and `redeemed_at`. Use `trigger.json.title` in Home Assistant. No viewer input is sent. Only HTTP 2xx counts as success. The bot rejects redirects and does not retry a timeout.
 
 ## OBS Studio
 
 1. In OBS, open **Tools → WebSocket Server Settings**. Enable the server and authentication. Keep it on a trusted private network. See the [OBS WebSocket protocol](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md).
-2. Select **Settings → Reward actions → Connect OBS Studio**. The default is `ws://127.0.0.1:4455` for a desktop bot on the OBS computer. For Docker or a different computer, use the private address of the OBS machine. Enter the password and select **Test and save OBS connection**.
+2. Select **Settings → OBS Studio → Connect OBS Studio**. The default is `ws://127.0.0.1:4455` for a desktop bot on the OBS computer. For Docker or a different computer, use the private address of the OBS machine. Enter the password and select **Test and save OBS connection**.
 3. Find a reward, choose an action and **Load from OBS**. Select an existing scene or source. Choose **Save action**. Verify the target in OBS before enabling viewer access.
 
 | Action | Behavior |
 | --- | --- |
-| Show an OBS source temporarily | Choose a hidden source and a duration of 1–300 seconds. The bot shows it and then hides it. Already visible or overlapping requests need review. If connectivity is lost, check visibility manually. |
-| Restart OBS media | Restart an existing media or VLC input. Configure the source to be visible in your scene. |
-| Switch OBS program scene | Immediately change the live program scene. It stays selected until another switch. |
+| Show a source temporarily | Choose a hidden source and a duration of 1–300 seconds. The bot shows it and then hides it. Already visible or overlapping requests need review. If connectivity is lost, check visibility manually. |
+| Restart media | Restart an existing media or VLC input. Configure the source to be visible in your scene. |
+| Switch program scene | Immediately change the live program scene. It stays selected until another switch. |
 
 ## Storage, upgrades and troubleshooting
 

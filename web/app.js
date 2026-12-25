@@ -1,5 +1,5 @@
 const $ = selector => document.querySelector(selector)
-const dialog = $('dialog')
+const dialog = $('#commandDialog')
 const search = $('#listing input[type=search]')
 const filter = $('#listing select')
 let page = 'commands'
@@ -155,10 +155,11 @@ function selectPage(tab) {
   for (const button of document.querySelectorAll('nav button')) button.setAttribute('aria-pressed', tab === button)
   $('h1').textContent = tab.textContent
   $('#create').hidden = page !== 'commands'
+  $('#pageHelp').hidden = page === 'settings'
   $('#settings').hidden = page !== 'settings'
   $('#listing').hidden = page === 'settings'
   if (page === 'settings') {
-    $('#summary').textContent = 'Accounts and bot preferences'
+    $('#summary').textContent = ''
     openSettings()
     return
   }
@@ -172,9 +173,9 @@ function selectPage(tab) {
   render()
 }
 
-$('dialog form').onsubmit = async event => {
+$('#commandDialog form').onsubmit = async event => {
   event.preventDefault()
-  const save = $('dialog form .primary')
+  const save = $('#commandDialog form .primary')
   save.disabled = true
   try {
     await load(editing ? 'PUT' : 'POST', editing?.name, {
@@ -189,6 +190,7 @@ $('dialog form').onsubmit = async event => {
     save.disabled = false
   }
 }
+$('#pageHelp').onclick = event => openGuide(event.currentTarget, page)
 $('#create').onclick = () => edit()
 $('#cancel').onclick = () => dialog.close()
 search.oninput = filter.onchange = render

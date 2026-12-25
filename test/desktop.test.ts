@@ -58,6 +58,32 @@ test('first-run setup and the desktop dashboard serve the same original Twitch e
   }
 })
 
+test('server setup and the authenticated desktop serve their own help topics with the shared script', async t => {
+  const settings = fixture(t)
+  const setup = await serve(t, settings, serverAccess(settings.directory, undefined, () => {}).authorize)
+  const desktop = desktopAccess(settings, async () => {})
+  const window = await serve(t, settings, desktop.authorize, desktop)
+  const launch = await window('/', { 'x-floppy-launch': desktop.launch })
+  const bootstrap = await setup('/')
+  assert.match(bootstrap.text, /id="guide-server"/)
+  assert.doesNotMatch(bootstrap.text, /id="guide-channel"/)
+  assert.equal((await setup('/settings.js')).status, 403)
+  assert.equal((await window('/help.js')).status, 403)
+  for (const response of [await setup('/help.js'), await window('/help.js', { cookie: launch.cookie })]) {
+    assert.match(response.type, /^text\/javascript/)
+    assert.deepEqual(response.bytes, readFileSync('web/help.js'))
+  }
+  for (const screen of [bootstrap, launch]) {
+    assert.match(screen.text, /src="\/help.js"/)
+    assert.match(screen.text, /<dialog id="helpDialog"/)
+  }
+  const topics = [...launch.text.matchAll(/id="(\w+)Panel" data-group=/g)].map(match => match[1] === 'songs' ? 'songSetup' : match[1])
+  assert.ok(topics.includes('channel'))
+  for (const topic of [...topics, 'commands', 'songs', 'rewards']) {
+    assert.ok(launch.text.includes('id="guide-' + topic + '"'), 'Missing guide for ' + topic)
+  }
+})
+
 test('server bootstrap requires local proof, protects all APIs and persists a password verifier', async t => {
   const settings = fixture(t)
   let started = 0

@@ -34,7 +34,7 @@ await build({
     }))
   } }]
 })
-const files = ['apple.html', 'apple.js', 'index.html', 'app.js', 'integrations.js', 'settings.js', 'style.css', 'twitch-smile.png']
+const files = ['apple.html', 'apple.js', 'index.html', 'help.js', 'app.js', 'integrations.js', 'settings.js', 'style.css', 'twitch-smile.png']
 const assets = Object.fromEntries(files.map(file => ['web/' + file, 'web/' + file]))
 writeFileSync(config, JSON.stringify({ main, executable: resolve(runtime), output, assets,
   useCodeCache: false, useSnapshot: false, execArgvExtension: 'none', disableExperimentalSEAWarning: true }))
