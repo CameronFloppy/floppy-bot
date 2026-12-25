@@ -24,6 +24,7 @@ async function load(method = 'GET', name = '', command) {
   const data = await response.json()
   if (!response.ok) throw new Error(data.error || 'Could not update dashboard')
   if (version !== revision) return
+  showUpdates(data.updates)
   $('#error').textContent = ''
   $('#channel').textContent = data.channel === 'Offline' ? 'No channel' : '#' + data.channel
   $('#status').textContent = data.online ? 'Connected' : 'Offline'

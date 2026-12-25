@@ -13,7 +13,7 @@ import type { Commands } from './chat.ts'
 export function dashboard(commands: Commands, history: History, authorize: Access, online: () => boolean, settings: Settings, getControls: () => Controls | undefined = () => undefined, desktop?: DesktopAccess) {
   const assets = new Map([
     ['/', 'text/html'], ['/app.js', 'text/javascript'], ['/help.js', 'text/javascript'], ['/integrations.js', 'text/javascript'],
-    ['/settings.js', 'text/javascript'], ['/style.css', 'text/css'], ['/twitch-smile.png', 'image/png']
+    ['/updates.js', 'text/javascript'], ['/settings.js', 'text/javascript'], ['/style.css', 'text/css'], ['/twitch-smile.png', 'image/png']
   ])
   return createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
@@ -66,7 +66,7 @@ export function dashboard(commands: Commands, history: History, authorize: Acces
         manageable: controls?.canManage(String(row.rewardId)) &&
           (row.status === 'REVIEW' || (!songs && row.status === 'UNFULFILLED'))
       }))
-      res.end(JSON.stringify({ channel, online: online(), commands: commands.list(), songs: entries(true), rewards: entries(false) }))
+      res.end(JSON.stringify({ channel, updates: desktop?.updates?.status(), online: online(), commands: commands.list(), songs: entries(true), rewards: entries(false) }))
     } catch (error) {
       res.writeHead(400).end(JSON.stringify({ error: error instanceof Error ? error.message : 'Invalid command' }))
     }

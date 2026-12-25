@@ -186,3 +186,10 @@ body:has(#helpDialog[open]){overflow:hidden}
   .panelTitle .guideButton{margin-left:0}
   .panelTitle{gap:8px}
 }
+
+/* Desktop update notices */
+#updateBanner{display:block;margin:18px 0 0;background:#342954;color:#e3d9ff;border-color:#604491}
+#updateBanner:hover{background:#463572}
+.onboarding #updateBanner,body:has(#updatesPanel:not([hidden])):has(#settings:not([hidden])) #updateBanner{display:none}
+#updateError:not(:empty){margin-top:16px}
+#releaseNotes{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16em;overflow:auto}

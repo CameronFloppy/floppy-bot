@@ -139,3 +139,27 @@ test('desktop window authentication and browser OAuth handoff are separate and o
   assert.equal(desktop.status(), 'cancelled')
   assert.equal(settings.attempt, undefined)
 })
+
+test('update actions require an authenticated desktop window and a same-origin POST', async t => {
+  const settings = fixture(t)
+  let requests = 0
+  const updates = {
+    status: () => ({ version: '1.0.0' }),
+    action: async () => { requests++; return { ready: false } }
+  }
+  const desktop = desktopAccess(settings, async () => {}, updates)
+  const call = await serve(t, settings, desktop.authorize, desktop)
+  const path = '/api/setup/updates'
+  const body = { action: 'check' }
+  assert.equal((await call(path, {}, body)).status, 403)
+  const { cookie } = await call('/', { 'x-floppy-launch': desktop.launch })
+  assert.equal(JSON.parse((await call('/api/setup', { cookie })).text).updates.version, '1.0.0')
+  assert.equal((await call('/updates.js', { cookie })).status, 200)
+  assert.equal((await call(path, { cookie, origin: 'https://example.org' }, body)).status, 403)
+  assert.equal((await call(path, { cookie })).status, 403)
+  assert.equal((await call(path, { cookie }, body)).status, 200)
+  const server = await serve(t, settings, async () => true)
+  assert.equal((await server(path, {}, body)).status, 404)
+  assert.equal(JSON.parse((await server('/api/setup')).text).updates, undefined)
+  assert.equal(requests, 1)
+})

@@ -9,6 +9,7 @@
   <script src="/help.js" defer></script>
   <script src="/settings.js" defer></script>
   <script src="/integrations.js" defer></script>
+  <script src="/updates.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -23,6 +24,7 @@
       <button data-page="rewards">Other rewards</button>
       <button data-page="settings">Settings</button>
     </nav>
+    <button id="updateBanner" hidden></button>
     <section class="heading">
       <div><h1>Commands</h1><p id="summary"></p></div>
       <div class="actions">
@@ -254,6 +256,29 @@
               <button class="primary">Save playlist</button>
             </form>
           </section>
+          <section id="updatesPanel" data-group="Desktop" class="panel" hidden>
+            <div class="panelTitle"><h2>Updates</h2><span id="installedVersion"></span></div>
+            <p id="updateStatus" role="status"></p>
+            <small id="updateTime"></small>
+            <div class="connect">
+              <button id="checkUpdates">Check for updates</button>
+              <button id="downloadUpdate" class="primary" hidden>Download update</button>
+              <button id="discardUpdate" hidden>Discard download</button>
+              <button id="installUpdate" class="primary" hidden>Restart and install</button>
+            </div>
+            <p id="updateError" role="alert"></p>
+            <div id="releaseDetails" class="divider" hidden>
+              <h3>Release notes</h3>
+              <p id="releaseNotes"></p>
+            </div>
+            <div class="divider">
+              <label class="check"><input id="autoUpdates" type="checkbox"> Check on launch and every 24 hours</label>
+              <label>Update channel
+                <select id="updateChannel"><option value="stable">Stable</option><option value="beta">Beta</option></select>
+              </label>
+              <small>Beta includes pre-release builds. Switching back to Stable won’t downgrade your app.</small>
+            </div>
+          </section>
         </div>
       </div>
       <button id="skipSetup" hidden>Explore the dashboard</button>
@@ -278,6 +303,14 @@
       <div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary">Save command</button></div>
     </form>
   </dialog>
+  <template id="guide-updates" data-title="Update the desktop app">
+    <ol>
+      <li>Check for updates and review the release notes. Automatic checks only contact GitHub for release information.</li>
+      <li>Download the update. Floppy Bot verifies its signature and holds it until you restart or close the app.</li>
+      <li>Finish streaming and save your edits. Choose <b>Restart and install</b> when you’re ready for chat and rewards to disconnect briefly.</li>
+    </ol>
+    <p>Settings and connected accounts stay in your desktop profile. If the startup test fails, Floppy Bot restores the previous app.</p>
+  </template>
   <template id="guide-commands" data-title="Add a chat command">
     <ol>
       <li>Choose <b>+ New command</b>. Enter a short trigger such as <b>!hello</b>. Use letters, numbers or underscores after the exclamation mark.</li>

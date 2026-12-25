@@ -24,10 +24,13 @@ This project is a private single-channel Twitch chat and rewards bot with a dedi
 - songs.ts routes one request to a selected provider. youtube.ts and apple.ts add playlist metadata. Amazon Music is manual. Preserve manual review and the existing request journal across all services. integrations.ts and obs.ts handle mapped custom rewards. Record before dispatch. PROCESSING becomes REVIEW after interruption. ACCEPTED retries only Twitch fulfillment. Never replay external actions.
 - Use README.md for setup, verification, backup and rollback. Avoid opening an additional live session or touching production data for development.
 
+- desktop/entry.ts routes the copied installer before WebviewJS loads. desktop/updates.ts checks GitHub and verifies signed ZIPs. desktop/install.ts swaps only app files after explicit restart confirmation and runs an offline smoke test before normal startup. Keep checks disabled on server, source and smoke runs. Store update preferences in the desktop profile under updates.json.
+- Keep .release-keys/ private and ignored. Only desktop/update-public.pem belongs in source. The release job uses UPDATE_SIGNING_KEY for detached signatures. Native CI checks the packaged installer with test/desktop-archive.ts. Use disposable keys and offline fixtures for local tests.
+
 ## Git workflow
 
 - Keep master as the stable baseline. Before editing for a feature request, check Git status and start a dedicated feature/<short-description> branch from the latest master. Use fix/<short-description> for bug fixes. Continue on the same branch for follow-ups to that request.
 - When origin is available, fetch it and fast-forward master only when safe. Preserve local changes and any divergent history. Never reset or force-push to synchronize branches.
-- Run the project checks on the working branch. Keep changes focused and use a pull request to integrate them into master. Commit, publish and merge only when authorized.
+- Run the project checks on the working branch. Keep changes focused and use a pull request to integrate them into master. Before large changes, create a focused local checkpoint commit of the verified working state if there is uncommitted work. Keep secrets and unrelated work out. Other commits, publishing and merging require authorization.
 
 - A package.json version change pushed to the default branch triggers a GitHub Release after all builds pass. Use npm version with --no-git-tag-version on an authorized version bump. The release job owns the v-prefixed tag, generated notes and desktop ZIPs. Keep write access scoped to that job.
