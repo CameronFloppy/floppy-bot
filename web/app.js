@@ -107,7 +107,7 @@ function commandRow(command) {
   toggle.setAttribute('aria-label', 'Enable ' + command.name)
   toggle.setAttribute('aria-checked', command.enabled)
   toggle.onclick = () => load('PUT', command.name, { ...command, enabled: !command.enabled }).catch(report)
-  actions.append(remove, toggle)
+  actions.append(toggle, remove)
   row.append(trigger, element('div', command.response, 'detail'), actions)
   return row
 }
