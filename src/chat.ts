@@ -16,10 +16,34 @@ export class Commands {
     this.db = new DatabaseSync(path)
     this.songsEnabled = songsEnabled
     this.builtins.set('!sr', 'Redeem Song Request with a supported track link or artist and title. Private listening only.')
-    this.db.exec('CREATE TABLE IF NOT EXISTS commands (name TEXT PRIMARY KEY, response TEXT NOT NULL, enabled INTEGER NOT NULL)')
-    for (const [name, response] of this.builtins) {
-      this.db.prepare('INSERT INTO commands VALUES (?, ?, 1) ON CONFLICT(name) DO UPDATE SET response=excluded.response').run(name, response)
+    // Seed once, even if the user later deletes every command.
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      if (this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='commands'").get()) {
+        const refresh = this.db.prepare('UPDATE commands SET response=? WHERE name=? AND response<>?')
+        for (const [name, response] of this.builtins) refresh.run(response, name, response)
+      } else {
+        this.db.exec('CREATE TABLE commands (name TEXT PRIMARY KEY, response TEXT NOT NULL, enabled INTEGER NOT NULL)')
+        this.restoreDefaults()
+      }
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
     }
+  }
+
+  /** Check storage directly because !sr can be hidden without being deleted. */
+  missingDefaults() {
+    const exists = this.db.prepare('SELECT 1 FROM commands WHERE name=?')
+    return [...this.builtins.keys()].filter(name => !exists.get(name))
+  }
+
+  /** Restore missing defaults atomically, preserving existing switches and custom commands. */
+  restoreDefaults() {
+    const rows = [...this.builtins]
+    const values = rows.map(() => '(?, ?, 1)').join(', ')
+    this.db.prepare(`INSERT INTO commands (name, response, enabled) VALUES ${values} ON CONFLICT(name) DO NOTHING`).run(...rows.flat())
   }
 
   /** Return commands available for this configuration. */
@@ -40,7 +64,10 @@ export class Commands {
     }
     if (response.startsWith('!')) throw new Error('Replies cannot start with a command.')
     if (original && this.builtins.has(original) && (name !== original || response !== this.builtins.get(original))) {
-      throw new Error('Built-in commands can only be switched on or off.')
+      throw new Error('Built-in command names and replies cannot be edited.')
+    }
+    if (name !== original && this.builtins.has(name)) {
+      throw new Error('That name is reserved. Restore it in Settings → Built-in commands.')
     }
     if (name !== original && this.db.prepare('SELECT 1 FROM commands WHERE name=?').get(name)) {
       throw new Error('That command already exists.')
@@ -52,9 +79,8 @@ export class Commands {
     }
   }
 
-  /** Remove only custom commands. */
+  /** A missing built-in stays deleted until explicitly restored. */
   remove(name: string) {
-    if (this.builtins.has(name)) throw new Error('Built-in commands cannot be deleted.')
     if (!this.db.prepare('DELETE FROM commands WHERE name=?').run(name).changes) throw new Error('Command no longer exists.')
   }
 }

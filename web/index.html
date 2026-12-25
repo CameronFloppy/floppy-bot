@@ -78,6 +78,13 @@
               <button class="primary">Save cooldowns</button>
             </form>
           </section>
+          <section id="defaultsPanel" data-group="Channel" class="panel" hidden>
+            <div class="panelTitle"><h2>Built-in commands</h2></div>
+            <p>Restore deleted built-ins and turn them back on. Custom commands and existing switches stay unchanged.</p>
+            <p class="hint" id="missingDefaults" role="status"></p>
+            <div class="connect"><button type="button" id="restoreDefaults" disabled>Restore defaults</button></div>
+            <small>The !sr command appears only when song requests are active.</small>
+          </section>
           <section id="botPanel" data-group="Channel" class="panel" hidden>
             <div class="panelTitle"><h2>Bot account</h2><span>Optional</span></div>
             <p>Replies use your channel name by default. To use a different name, sign in to the second account on Twitch before connecting it here.</p>
@@ -292,6 +299,22 @@
     </div>
     <footer>Floppy Bot · Private dashboard<br>Development was AI-assisted. No AI-generated media was used in this version of Floppy Bot.</footer>
   </main>
+  <template id="deleteButton">
+    <button type="button" class="deleteCommand" aria-haspopup="dialog">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7M14 10v7"/>
+      </svg>
+    </button>
+  </template>
+  <dialog id="deleteDialog" aria-labelledby="deleteTitle" aria-describedby="deleteWarning">
+    <h2 id="deleteTitle">Delete <code id="deleteName"></code>?</h2>
+    <p id="deleteWarning"></p>
+    <div id="deleteError" role="alert"></div>
+    <div class="actions">
+      <button type="button" id="cancelDelete" autofocus>Cancel</button>
+      <button type="button" id="confirmDelete">Delete command</button>
+    </div>
+  </dialog>
   <dialog id="commandDialog" aria-labelledby="title">
     <form>
       <h2 id="title">New command</h2>
@@ -317,7 +340,8 @@
       <li>Write one line of up to 400 characters. Try <b>Welcome, {user}!</b> to greet the viewer by their Twitch login. Replies cannot start with an exclamation mark.</li>
       <li>Leave <b>Enabled</b> checked and save. When the bot is live and connected, send <b>!hello</b> in your Twitch chat.</li>
     </ol>
-    <p class="guideTip">No reply? Check the switch beside the command, then wait for the cooldown under Settings → Chat cooldowns. Preview mode keeps chat offline. Built-in commands can only be switched on or off.</p>
+    <p class="guideTip">No reply? Check the switch beside the command, then wait for the cooldown under Settings → Chat cooldowns. Preview mode keeps chat offline.</p>
+    <p>To remove a command, choose the trash can beside its switch, check the name and select <b>Delete command</b>. You can restore deleted built-ins under <b>Settings → Built-in commands</b>. Deleting a custom reply is permanent.</p>
   </template>
   <template id="guide-songs" data-title="Review a song request">
     <ol>
@@ -354,6 +378,10 @@
       <li>Select <b>Save cooldowns</b>. The new limits apply immediately.</li>
     </ol>
     <p class="guideTip">With the defaults, if Alex gets a reply now, Sam can get one after 2 seconds. Alex has to wait 10 seconds. The bot ignores commands sent too early.</p>
+  </template>
+  <template id="guide-defaults" data-title="Restore built-in commands">
+    <p>Review the missing commands and select <b>Restore defaults</b> to bring them all back. Restored commands are enabled immediately. Existing commands keep their current switches.</p>
+    <p class="guideTip">Built-in names stay reserved after deletion. Removing <b>!sr</b> only removes its chat reply. To change how the bot handles song requests, open <b>Settings → Song requests</b>.</p>
   </template>
   <template id="guide-bot" data-title="Use a different chat name">
     <ol>

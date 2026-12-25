@@ -25,6 +25,10 @@ async function load(method = 'GET', name = '', command) {
   if (!response.ok) throw new Error(data.error || 'Could not update dashboard')
   if (version !== revision) return
   showUpdates(data.updates)
+  $('#missingDefaults').textContent = data.missingDefaults.length
+    ? 'Ready to restore — ' + data.missingDefaults.join(', ')
+    : 'All built-in commands are present.'
+  $('#restoreDefaults').disabled = !data.missingDefaults.length
   $('#error').textContent = ''
   $('#channel').textContent = data.channel === 'Offline' ? 'No channel' : '#' + data.channel
   $('#status').textContent = data.online ? 'Connected' : 'Offline'
@@ -53,6 +57,36 @@ function edit(command) {
   $('#name').focus()
 }
 
+/** Keep the selected command fixed even if the dashboard refreshes while the dialog is open. */
+const deleteDialog = $('#deleteDialog')
+const confirmDelete = $('#confirmDelete')
+const cancelDelete = $('#cancelDelete')
+cancelDelete.onclick = () => deleteDialog.close()
+deleteDialog.oncancel = event => {
+  if (confirmDelete.disabled) event.preventDefault()
+}
+
+function askToDelete({ name, builtin }) {
+  $('#deleteName').textContent = name
+  $('#deleteWarning').textContent = builtin
+    ? 'This built-in command will stop replying in chat. You can restore it in Settings → Built-in commands.'
+    : 'This permanently removes the command and its reply. You can turn it off instead to keep it for later.'
+  $('#deleteError').textContent = ''
+  confirmDelete.onclick = async () => {
+    confirmDelete.disabled = cancelDelete.disabled = true
+    try {
+      await load('DELETE', name)
+      deleteDialog.close()
+      $('#create').focus()
+    } catch (error) {
+      $('#deleteError').textContent = error.message
+    } finally {
+      confirmDelete.disabled = cancelDelete.disabled = false
+    }
+  }
+  deleteDialog.showModal()
+}
+
 /** Render a switch and editing controls for each command. */
 function commandRow(command) {
   const row = element('div', '', 'row')
@@ -62,18 +96,18 @@ function commandRow(command) {
   if (!command.builtin) {
     const change = element('button', 'Edit')
     change.onclick = () => edit(command)
-    const remove = element('button', 'Delete')
-    remove.onclick = () => {
-      if (confirm('Delete ' + command.name + '?')) load('DELETE', command.name).catch(report)
-    }
-    actions.append(change, remove)
+    actions.append(change)
   }
+  const remove = $('#deleteButton').content.firstElementChild.cloneNode(true)
+  remove.title = 'Delete ' + command.name
+  remove.setAttribute('aria-label', remove.title)
+  remove.onclick = () => askToDelete(command)
   const toggle = element('button')
   toggle.setAttribute('role', 'switch')
   toggle.setAttribute('aria-label', 'Enable ' + command.name)
   toggle.setAttribute('aria-checked', command.enabled)
   toggle.onclick = () => load('PUT', command.name, { ...command, enabled: !command.enabled }).catch(report)
-  actions.append(toggle)
+  actions.append(toggle, remove)
   row.append(trigger, element('div', command.response, 'detail'), actions)
   return row
 }
@@ -147,7 +181,10 @@ function render() {
     return (!filter.value || status === filter.value) && text.join(' ').toLowerCase().includes(search.value.trim().toLowerCase())
   })
   $('#rows').replaceChildren(...rows.map(commands ? commandRow : historyRow))
-  if (!rows.length) $('#rows').append(element('p', items.length ? 'No matching entries.' : 'No entries yet.', 'empty'))
+  if (!rows.length) {
+    const empty = commands ? 'Add a command or restore defaults in Settings → Built-in commands.' : 'No entries yet.'
+    $('#rows').append(element('p', items.length ? 'No matching entries.' : empty, 'empty'))
+  }
 }
 
 /** Reset filters when switching between commands and reward history. */
@@ -193,6 +230,17 @@ $('#commandDialog form').onsubmit = async event => {
 }
 $('#pageHelp').onclick = event => openGuide(event.currentTarget, page)
 $('#create').onclick = () => edit()
+$('#restoreDefaults').onclick = async event => {
+  const button = event.currentTarget
+  button.disabled = true
+  try {
+    await load('POST', 'restore-defaults')
+    notifySetup('Deleted built-in commands restored.')
+  } catch (error) {
+    button.disabled = false
+    notifySetup(error.message, true)
+  }
+}
 $('#cancel').onclick = () => dialog.close()
 search.oninput = filter.onchange = render
 for (const tab of document.querySelectorAll('nav button')) tab.onclick = () => selectPage(tab)

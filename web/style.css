@@ -42,6 +42,13 @@ small{display:block;font-size:13px}
 .detail{flex:1}
 .actions{justify-content:flex-end;gap:8px}
 .row button{padding:6px 10px;font-size:13px}
+.row .deleteCommand{display:grid;place-items:center;width:36px;height:36px;padding:0;color:#ffa1ae}
+.deleteCommand:hover,.deleteCommand:focus-visible{background:#492531;border-color:#d66f80;color:#ffd6dc}
+#deleteTitle{overflow-wrap:anywhere}
+#deleteName{font-size:inherit}
+#deleteWarning{margin:12px 0 22px}
+#confirmDelete{background:#b53049;border-color:#dc546b;color:#fff}
+#confirmDelete:hover{background:#ca3752}
 [role=switch]{width:44px;background:#494956;border:none;border-radius:20px}
 .row [role=switch]{padding:4px}
 [role=switch]:before{content:"";display:block;width:18px;height:18px;background:white;border-radius:50%}
