@@ -68,13 +68,30 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:desktop
-      - name: Test and package Windows app
+      - name: Smoke test Windows app
+        timeout-minutes: 2
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $app = Start-Process -FilePath "dist/win32-x64/Floppy Bot.exe" -ArgumentList "--smoke-test" -PassThru -Wait
-          if ($app.ExitCode -ne 0) { throw "Desktop setup check failed" }
+          $app = Start-Process -FilePath "dist/win32-x64/Floppy Bot.exe" -ArgumentList "--smoke-test" -PassThru
+          # Wait only for the app. WebView2 descendants can outlive the window.
+          if (!$app.WaitForExit(75000)) {
+            $app.Kill($true)
+            throw "Desktop setup check timed out after 75 seconds"
+          }
+          if ($app.ExitCode -ne 0) { throw "Desktop setup check failed with exit code $($app.ExitCode)" }
+      - name: Package Windows app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
           Compress-Archive -Path dist/win32-x64/* -DestinationPath Floppy-Bot-win32-x64.zip
+      - name: Show Windows smoke test progress
+        if: always() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'floppy-smoke.log'
+          if (Test-Path $log) { Get-Content $log }
       - name: Verify, test and package macOS app
         if: runner.os == 'macOS'
         working-directory: dist/${{ matrix.target }}
