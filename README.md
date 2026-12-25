@@ -189,6 +189,8 @@ Settings, app credentials, grants, webhook URLs, OBS credentials, commands and r
 
 Use Node 24.12+ for the server and Node 26 for desktop builds. The server runs TypeScript directly. Desktop packaging uses esbuild, [Node single executable applications](https://nodejs.org/api/single-executable-applications.html) and [WebviewJS](https://webview.js.org/getting-started/installation/) with the system WebView2 or WebKit engine.
 
+The desktop build uses sharp to size the existing Twitch smile for the Windows executable and macOS app bundle. It uses resedit to embed the Windows icons and app name in the packaged executable. Both tools run only during packaging.
+
 ```sh
 npm ci
 npm run check
