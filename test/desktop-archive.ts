@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { NtExecutable, NtExecutableResource, Resource } from 'resedit'
 import { extractPackage } from '../desktop/install.ts'
 
 // Native CI only. Check the exact ZIP and installer handshake without authorizing replacement.
@@ -16,6 +17,21 @@ try {
   await extractPackage(readFileSync('Floppy-Bot-' + target + '.zip'), stage)
   for (const name of [exe, join(dirname(exe), 'webview.node')]) {
     assert.equal(hash(join(stage, 'next', name)), hash(join('dist', target, name)))
+  }
+  if (mac) {
+    const contents = join(stage, 'next', 'Floppy Bot.app', 'Contents')
+    assert.match(readFileSync(join(contents, 'Info.plist'), 'utf8'), /CFBundleIconFile<\/key><string>FloppyBot\.icns/)
+    const icon = readFileSync(join(contents, 'Resources', 'FloppyBot.icns'))
+    assert.equal(icon.toString('ascii', 0, 4), 'icns')
+    assert.equal(icon.readUInt32BE(4), icon.length)
+  } else {
+    const binary = NtExecutable.from(readFileSync(join(stage, 'next', exe)))
+    assert.equal(binary.newHeader.optionalHeader.subsystem, 2)
+    const { entries } = NtExecutableResource.from(binary)
+    const [group] = Resource.IconGroupEntry.fromEntries(entries)
+    assert.deepEqual(group.icons.map(icon => icon.width || 256), [16, 20, 24, 32, 40, 48, 64, 96, 128, 256])
+    const [info] = Resource.VersionInfo.fromEntries(entries)
+    assert.equal(info.getStringValues(info.getAllLanguagesForStringValues()[0]).ProductName, 'Floppy Bot')
   }
   const path = join(stage, mac ? 'installer' : 'installer.exe')
   copyFileSync(join(stage, 'next', exe), path)

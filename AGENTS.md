@@ -18,6 +18,7 @@ This project is a private single-channel Twitch chat and rewards bot with a dedi
 ## Desktop and integrations
 
 - Preserve the AI-assisted development disclosure in the dashboard and README. Use only the original Twitch `:)` emote in web/twitch-smile.png for branding. Do not add AI-generated media.
+- desktop/icons.mjs packages the same emote at native icon sizes. Apply Windows resources after SEA packaging and include the Mac icon before signing. Keep sharp and resedit build-only.
 
 - desktop/main.ts hosts the private window. desktop/build.mjs packages only the runtime, desktop entry, allowlisted assets and matching native library. Keep dist/ ignored. Native GitHub Actions jobs build Windows x64 and both Mac targets, then use --smoke-test on a temporary offline profile before archiving. Do not ship a shared developer grant.
 - bot.ts starts either mode and reserves 8787 before restoring grants. Desktop data lives under LOCALAPPDATA or Library/Application Support. Server data stays under data/. access.ts guards first-run setup and server Basic authentication. desktop-access.ts exchanges a single launch header for a window session. External sign-in gets a one-time link and OAuth cookie only. Apple sign-in uses a separate temporary origin on port 8788. Preserve loopback-only host bindings.

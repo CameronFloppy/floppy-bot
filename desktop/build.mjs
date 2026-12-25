@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
+import { macIcon, windowsApp } from './icons.mjs'
 
 /** Use the host toolchain by default. Cross-builds supply matching Node and WebviewJS binaries. */
 const [target = process.platform, arch = process.arch, runtime = process.execPath, addon] = process.argv.slice(2)
@@ -44,11 +45,15 @@ execFileSync(process.execPath, ['--build-sea', config], { stdio: 'inherit' })
 
 if (mac) {
   chmodSync(output, 0o755)
+  const resources = join(app, 'Contents', 'Resources')
+  mkdirSync(resources, { recursive: true })
+  writeFileSync(join(resources, 'FloppyBot.icns'), await macIcon())
   writeFileSync(join(app, 'Contents', 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>Floppy Bot</string>
 <key>CFBundleName</key><string>Floppy Bot</string>
+<key>CFBundleIconFile</key><string>FloppyBot.icns</string>
 <key>CFBundleIdentifier</key><string>com.seriouslyfloppy.floppybot</string>
 <key>CFBundleVersion</key><string>${version}</string>
 <key>CFBundleShortVersionString</key><string>${version}</string>
@@ -61,11 +66,6 @@ if (mac) {
     execFileSync('codesign', ['--force', '--sign', '-', app])
   } else execFileSync('rcodesign', ['sign', app], { stdio: 'inherit' })
 } else {
-  // Mark the packaged PE as a GUI application so launching it doesn't open a console.
-  const binary = readFileSync(output)
-  const header = binary.readUInt32LE(0x3c)
-  if (binary.readUInt32LE(header) !== 0x4550) throw new Error('Expected a Windows executable')
-  binary.writeUInt16LE(2, header + 24 + 68)
-  writeFileSync(output, binary)
+  writeFileSync(output, await windowsApp(readFileSync(output), version))
 }
 console.log('Built', root)

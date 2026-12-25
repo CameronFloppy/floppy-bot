@@ -17,6 +17,8 @@
     "@types/node": "^24.19.5",
     "@webviewjs/webview": "0.6.0",
     "esbuild": "0.28.2",
+    "resedit": "^3.1.1",
+    "sharp": "^0.35.6",
     "typescript": "^7.0.2"
   }
 }
