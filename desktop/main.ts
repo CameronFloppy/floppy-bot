@@ -12,6 +12,7 @@ import { Settings } from '../src/settings.ts'
 const mac = process.platform === 'darwin'
 const origin = 'http://127.0.0.1:8787'
 const smoke = process.argv.includes('--smoke-test')
+const windowsSmoke = smoke && process.platform === 'win32'
 const directory = smoke ? mkdtempSync(join(tmpdir(), 'floppy-test-')) : join(mac ? join(homedir(), 'Library', 'Application Support') :
   process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'Floppy Bot')
 const external = new Set(['dev.twitch.tv', 'www.twitch.tv', 'developer.spotify.com', 'open.spotify.com', 'music.apple.com', 'developer.apple.com', 'console.cloud.google.com', 'music.youtube.com', 'music.amazon.com'])
@@ -25,7 +26,7 @@ async function openBrowser(url: string) {
 
 // A packaged Windows GUI has no console. Keep fixed milestones even if native startup blocks.
 function smokeStep(message: string) {
-  if (smoke && process.env.RUNNER_TEMP) {
+  if (windowsSmoke && process.env.RUNNER_TEMP) {
     appendFileSync(join(process.env.RUNNER_TEMP, 'floppy-smoke.log'), `${new Date().toISOString()} ${message}\n`)
   }
 }
@@ -49,7 +50,6 @@ smokeStep('Creating webview')
 const view = window.createWebview({
   incognito: true, enableDevtools: false, enableDragRegionHelpers: false,
   navigationHandler(url) {
-    smokeStep('Checking navigation')
     const target = URL.parse(url ?? '')
     return url === 'about:blank' || (target?.origin === origin && target.pathname === '/')
   },
@@ -62,9 +62,11 @@ view.on('new-window', ({ url }) => {
   }
 })
 app.on('application-close-requested', () => {
+  if (smoke) return finishSmoke(1)
   app.exit()
-  setImmediate(() => process.exit(smoke ? 1 : 0))
+  setImmediate(() => process.exit(0))
 })
+
 // Let the native event pump finish the IPC callback before disposing the window.
 function finishSmoke(code: number) {
   setImmediate(() => {
@@ -85,7 +87,6 @@ if (smoke) {
     smokeStep('Setup rendered')
     finishSmoke(0)
   })
-  view.on('page-load-started', () => smokeStep('Page load started'))
   view.on('page-load-finished', () => {
     smokeStep('Page loaded')
     view.evaluateScript("setInterval(() => { if (document.body.classList.contains('onboarding') && document.querySelector('header img')?.naturalWidth) window.ipc.postMessage('ready') }, 200)")
@@ -94,7 +95,7 @@ if (smoke) {
 
 // On unattended Windows runners the native message loop can wait for a paint
 // event and block Node's dashboard and timeout. Queue one before each pump.
-if (smoke && process.platform === 'win32') {
+if (windowsSmoke) {
   const timer = setInterval(() => {
     window.requestRedraw()
     if (!app.pumpEvents()) clearInterval(timer)
@@ -105,7 +106,7 @@ if (smoke && process.platform === 'win32') {
 
 /** Keep the dashboard and the bot in a single process for the lifetime of the window. */
 async function launch() {
-  if (smoke && process.platform === 'win32') {
+  if (windowsSmoke) {
     await app.whenReady({ autoRun: false })
     smokeStep('Application ready')
   }
