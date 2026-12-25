@@ -86,6 +86,12 @@ jobs:
         timeout-minutes: 3
         run: |
           Compress-Archive -Path dist/win32-x64/* -DestinationPath Floppy-Bot-win32-x64.zip
+      - name: Show Windows smoke test progress
+        if: always() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'floppy-smoke.log'
+          if (Test-Path $log) { Get-Content $log }
       - name: Verify, test and package macOS app
         if: runner.os == 'macOS'
         working-directory: dist/${{ matrix.target }}
