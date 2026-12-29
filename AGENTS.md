@@ -32,6 +32,7 @@ This project is a private single-channel Twitch chat and rewards bot with a dedi
 ## Git workflow
 
 - Keep master as the stable baseline. Before editing for a feature request, check Git status and start a dedicated feature/<short-description> branch from the latest master. Use fix/<short-description> for bug fixes. Continue on the same branch for follow-ups to that request.
+- Always target `master` when opening a pull request. Never stack PRs or base a new branch on another unmerged change. Keep each PR independently mergeable and group changes that must ship together in one PR. Verify the base branch before submitting.
 - When origin is available, fetch it and fast-forward master only when safe. Preserve local changes and any divergent history. Never reset or force-push to synchronize branches.
 - Run the project checks on the working branch. Keep changes focused and use a pull request to integrate them into master. Before large changes, create a focused local checkpoint commit of the verified working state if there is uncommitted work. Keep secrets and unrelated work out. Other commits, publishing and merging require authorization.
 
