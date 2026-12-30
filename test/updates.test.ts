@@ -9,11 +9,14 @@ import { desktopUpdates, latestRelease } from '../desktop/updates.ts'
 import { replaceApp } from '../desktop/install.ts'
 
 const target = 'win32-x64'
-const file = 'Floppy-Bot-' + target + '.zip'
+const file = 'Floppy-Bot-v1.2.0-win32-x64.zip'
 const tag = 'v1.2.0'
-const release = (tag_name: string) => ({
-  tag_name, draft: false, prerelease: false, body: '<b>changes</b>', assets: [{ name: file }, { name: file + '.sig' }]
-})
+function release(tag_name: string) {
+  const name = 'Floppy-Bot-' + tag_name.replace('+', '_') + '-' + target + '.zip'
+  return {
+    tag_name, draft: false, prerelease: false, body: '<b>changes</b>', assets: [{ name }, { name: name + '.sig' }]
+  }
+}
 function temp(t: TestContext) {
   const directory = mkdtempSync(join(tmpdir(), 'floppy-updates-'))
   t.after(() => rmSync(directory, { recursive: true, force: true }))
@@ -26,11 +29,14 @@ test('release selection handles stable, prerelease ordering, draft, platform and
     { ...release('v2.0.0'), draft: true }, { ...release('v1.9.0'), prerelease: true },
     release('v1.3.0-01'), release('v1.4.0/../bad'), release(tag)
   ]
-  assert.equal(latestRelease(list, 'stable', file)?.tag, tag)
-  assert.equal(latestRelease(list.slice(0, 3), 'beta', file)?.tag, 'v1.3.0-beta.10')
-  assert.equal(latestRelease([release('v1.2.0-rc.1'), release(tag)], 'beta', file)?.tag, tag)
-  assert.equal(latestRelease(list, 'beta', 'missing.zip'), undefined)
-  assert.equal(latestRelease([{ ...release(tag), assets: [{ name: file }] }], 'stable', file)?.signed, false)
+  assert.equal(latestRelease(list, 'stable', target)?.tag, tag)
+  assert.equal(latestRelease(list, 'stable', target)?.file, file)
+  assert.equal(latestRelease([{ ...release(tag), tag_name: 'v1.2.1' }], 'stable', target), undefined)
+  assert.equal(latestRelease([release('v1.2.1+build.5')], 'stable', target)?.file, 'Floppy-Bot-v1.2.1_build.5-win32-x64.zip')
+  assert.equal(latestRelease(list.slice(0, 3), 'beta', target)?.tag, 'v1.3.0-beta.10')
+  assert.equal(latestRelease([release('v1.2.0-rc.1'), release(tag)], 'beta', target)?.tag, tag)
+  assert.equal(latestRelease(list, 'beta', 'darwin-arm64'), undefined)
+  assert.equal(latestRelease([{ ...release(tag), assets: [{ name: file }] }], 'stable', target)?.signed, false)
 })
 
 /** Run the actual CI signer with an ephemeral key and mocked release service. */
@@ -51,6 +57,8 @@ function fixture(t: TestContext) {
     request: async (url: string | URL | Request) => {
       state.calls++
       if (String(url).includes('/releases?')) return Response.json([release(state.tag)])
+      const expected = 'https://github.com/CameronFloppy/floppy-bot/releases/download/' + state.tag + '/Floppy-Bot-' + state.tag + '-win32-x64.zip'
+      assert.ok(String(url) === expected || String(url) === expected + '.sig')
       if (String(url).endsWith('.sig')) return new Response(readFileSync(join(directory, file + '.sig')))
       if (state.redirect) return Response.redirect('https://example.com/other.zip', 302)
       return new Response(state.bytes)

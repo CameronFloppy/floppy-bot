@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { History } from '../src/history.ts'
 import { Settings } from '../src/settings.ts'
-import { reviewLink, songHandler, songProvider } from '../src/songs.ts'
+import { reviewLink, songConfirmation, songHandler, songProvider, songWorker } from '../src/songs.ts'
 import { createReward } from '../src/rewards.ts'
 
 const song = { id: 'redemption', status: 'unfulfilled', user_name: 'viewer', user_input: 'Artist - Title',
@@ -20,6 +20,48 @@ function fixture(t: TestContext) {
   history.record(song, true)
   return { settings, history }
 }
+
+test('song confirmations are opt-in and mention the requester with the correct destination', t => {
+  const { settings } = fixture(t)
+  settings.update({ spotifyMode: 'auto', appleMode: 'auto', youtubeMode: 'auto', defaultService: 'spotify' })
+  assert.equal(songConfirmation(song, settings.preferences), undefined)
+  assert.throws(() => settings.update({ songReplies: 'false' } as never))
+  settings.update({ songReplies: true })
+  settings.update({ userCooldown: 15 })
+  const saved = new Settings(true, settings.directory).preferences
+  assert.equal(songConfirmation({ ...song, user_login: 'login' }, saved), '@login, your song request has been added to the queue!')
+  for (const user_input of ['https://music.apple.com/us/song/example/123', 'https://youtu.be/abcdefghijk']) {
+    assert.equal(songConfirmation({ ...song, user_input }, saved), '@viewer, your song request has been added to the playlist!')
+  }
+})
+
+test('only a new successful addition triggers chat, independent of reply failures and Twitch retries', async t => {
+  const { history } = fixture(t)
+  const data = [song, { ...song, id: 'refund' }, { ...song, id: 'review' }]
+  const attempts: string[] = []
+  const replies: string[] = []
+  const updates: string[] = []
+  const twitch = { api: async (_path: string, method?: string, body?: object) => {
+    if (method === 'PATCH') {
+      updates.push((body as { status: string }).status)
+      if (updates.length === 1) throw new Error('Offline')
+    }
+    return { data }
+  } }
+  const sync = songWorker(history, twitch, '123', 'song', async item => {
+    attempts.push(item.id)
+    return item.id === 'review' ? 'REVIEW' : item.id === 'refund' ? 'CANCELED' : 'FULFILLED'
+  }, () => true, ':memory:', async item => {
+    replies.push(item.id)
+    throw new Error('Chat unavailable')
+  })
+  await sync()
+  await sync()
+  await sync()
+  assert.deepEqual(attempts, ['redemption', 'refund', 'review'])
+  assert.deepEqual(replies, ['redemption'])
+  assert.deepEqual(updates, ['FULFILLED', 'CANCELED', 'FULFILLED'])
+})
 
 test('manual modes route one request by link or default and never call a provider', async t => {
   const { settings, history } = fixture(t)
@@ -110,6 +152,7 @@ test('reward creation validates cost and retains queued redemptions for app fulf
     assert.equal(method, 'POST')
     assert.equal((body as any).should_redemptions_skip_request_queue, false)
     assert.equal((body as any).is_user_input_required, true)
+    assert.equal((body as any).prompt, 'Enter a supported track link or the artist and song title.')
     return { data: [{ id: 'fake-reward' }] }
   }
   await assert.rejects(createReward({ api }, '123', 'Song Request', 0, true))

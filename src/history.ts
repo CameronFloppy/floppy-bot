@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 
 export type Redemption = {
-  id: string, user_name: string, user_input: string, redeemed_at: string,
+  id: string, user_name: string, user_login?: string, user_input: string, redeemed_at: string,
   status: string, reward: { id: string, title: string, cost: number }
 }
 

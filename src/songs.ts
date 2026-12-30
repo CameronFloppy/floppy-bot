@@ -64,12 +64,18 @@ export class Redemptions {
   }
 
   /** Retry Twitch status updates independently of Spotify. Leave ambiguous results for a moderator. */
-  async process(item: Redemption, queue: (query: string) => Promise<Outcome>, update: (status: string) => Promise<void>, review?: () => void) {
+  async process(item: Redemption, queue: (query: string) => Promise<Outcome>, update: (status: string) => Promise<void>,
+    review?: () => void, added?: (item: Redemption) => Promise<void>) {
     const inserted = this.db.prepare("INSERT OR IGNORE INTO requests VALUES (?, 'REVIEW')").run(item.id)
     if (inserted.changes) {
       const result = await queue(item.user_input)
       this.db.prepare('UPDATE requests SET outcome = ? WHERE id = ?').run(result, item.id)
       console.log('Song redemption', item.id, result)
+      // Only the first successful write can trigger a reply. Chat failures must never block fulfillment.
+      if (result === 'FULFILLED' && added) {
+        try { await added(item) }
+        catch { console.warn('Song confirmation failed:', item.id) }
+      }
     }
     const row = this.db.prepare('SELECT outcome FROM requests WHERE id = ?').get(item.id)!
     if (row.outcome === 'REVIEW') {
@@ -100,6 +106,15 @@ export function songProvider(input: string, music: Music) {
   return enabled.find(name => name === music.defaultService) ?? enabled[0]
 }
 
+/** Mention the requester without posting their search text or link in chat. */
+export function songConfirmation(item: Redemption, music: Preferences) {
+  if (!music.songReplies) return
+  const provider = songProvider(item.user_input.trim(), music)
+  if (!provider || provider === 'amazon') return
+  const destination = provider === 'spotify' ? 'queue' : 'playlist'
+  return `@${item.user_login || item.user_name}, your song request has been added to the ${destination}!`
+}
+
 export function songHandler(music: Music, spotify: Api | undefined, apple: AppleMusic, history: History, active: () => boolean, youtube?: Api) {
   return async (item: Redemption): Promise<Outcome> => {
     const query = item.user_input.trim()
@@ -123,7 +138,8 @@ export function songHandler(music: Music, spotify: Api | undefined, apple: Apple
 }
 
 /** Reconcile outstanding redemptions after disconnects and on EventSub notifications. */
-export function songWorker(history: History, twitch: Api, broadcaster: string, reward: string, handle: ReturnType<typeof songHandler>, active: () => boolean, journalPath: string) {
+export function songWorker(history: History, twitch: Api, broadcaster: string, reward: string, handle: ReturnType<typeof songHandler>,
+  active: () => boolean, journalPath: string, added: (item: Redemption) => Promise<void>) {
   const journal = new Redemptions(journalPath)
   const params = new URLSearchParams({ broadcaster_id: broadcaster, reward_id: reward })
   const endpoint = 'channel_points/custom_rewards/redemptions?' + params
@@ -146,7 +162,7 @@ export function songWorker(history: History, twitch: Api, broadcaster: string, r
           await journal.process(item, () => handle(item), async status => {
             await twitch.api(endpoint + '&id=' + encodeURIComponent(item.id), 'PATCH', { status })
             history.status(item.id, status)
-          }, () => history.status(item.id, 'REVIEW'))
+          }, () => history.status(item.id, 'REVIEW'), added)
         } catch (error) {
           console.error('Redemption pending:', item.id, error instanceof Error && error.message)
         }

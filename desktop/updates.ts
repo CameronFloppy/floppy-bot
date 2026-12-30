@@ -46,16 +46,17 @@ function compare(a: Version, b: Version) {
 }
 
 /** Only use GitHub for discovery. Never follow arbitrary URLs from release metadata. */
-export function latestRelease(list: Release[], channel: Channel, file: string) {
-  let best: { version: Version, tag: string, notes: string, signed: boolean } | undefined
+export function latestRelease(list: Release[], channel: Channel, target: string) {
+  let best: { version: Version, tag: string, file: string, notes: string, signed: boolean } | undefined
   for (const release of list) {
     if (release.draft || !release.tag_name?.startsWith('v')) continue
     const version = parseVersion(release.tag_name.slice(1))
     if (!version || (channel === 'stable' && (version.pre.length || release.prerelease))) continue
     if (best && compare(version, best.version) <= 0) continue
+    const file = `Floppy-Bot-${release.tag_name.replace('+', '_')}-${target}.zip`
     const names = release.assets.map(asset => asset.name)
     if (!names.includes(file)) continue
-    best = { version, tag: release.tag_name, notes: release.body?.slice(0, 12000) || '', signed: names.includes(file + '.sig') }
+    best = { version, tag: release.tag_name, file, notes: release.body?.slice(0, 12000) || '', signed: names.includes(file + '.sig') }
   }
   return best
 }
@@ -86,7 +87,6 @@ async function download(request: typeof fetch, url: string, limit: number) {
 export function desktopUpdates(options: Options) {
   const { directory, version, target, publicKey, install, request = fetch } = options
   const current = parseVersion(version)!
-  const file = 'Floppy-Bot-' + target + '.zip'
   const path = join(directory, 'updates.json')
   let automatic = true
   let channel: Channel = 'stable'
@@ -115,7 +115,7 @@ export function desktopUpdates(options: Options) {
     error = ''
     try {
       const data = await download(request, releases, 4 * 1024 * 1024)
-      latest = latestRelease(JSON.parse(data.toString()), channel, file)
+      latest = latestRelease(JSON.parse(data.toString()), channel, target)
       checked = Date.now()
     } catch { error = 'Could not check GitHub. Try again later.' }
     finally { busy = '' }
@@ -146,6 +146,7 @@ export function desktopUpdates(options: Options) {
       error = ''
       if (input.action === 'download' && !zip) {
         busy = 'Downloading and verifying…'
+        const { file } = latest
         const prefix = downloads + encodeURIComponent(latest.tag) + '/' + file
         try {
           const signature = await download(request, prefix + '.sig', 64)

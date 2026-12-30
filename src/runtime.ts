@@ -3,7 +3,7 @@ import { createChatHandler, type Commands } from './chat.ts'
 import type { History } from './history.ts'
 import { listen, subscribe } from './events.ts'
 import { rewardControls, type Controls } from './rewards.ts'
-import { songWorker, songHandler } from './songs.ts'
+import { songWorker, songHandler, songConfirmation } from './songs.ts'
 import type { Settings } from './settings.ts'
 
 /** Keep the UI available while accounts are missing or being replaced. */
@@ -18,7 +18,7 @@ export function runtime(settings: Settings, history: History, commands: Commands
 
   /** Restart only affected Twitch sessions, keeping the dashboard and command database open. */
   async function connect(force = false) {
-    const { userCooldown, globalCooldown, ...connection } = settings.preferences
+    const { userCooldown, globalCooldown, songReplies, ...connection } = settings.preferences
     const config = JSON.stringify(connection)
     const { rewards, songReward, device, spotifyMode, appleMode, youtubeMode, amazonMode, playlist, youtubeList } = connection
     if (!force && config === lastConfig) return
@@ -34,6 +34,10 @@ export function runtime(settings: Settings, history: History, commands: Commands
     const enabled = rewards && broadcaster.identity.scopes.includes('channel:manage:redemptions')
     const { account: twitch, identity: { user_id } } = broadcaster
     const sender = chat.identity.user_id
+    const sendChat = async (message: string) => {
+      const result = await chat.account.api('chat/messages', 'POST', { broadcaster_id: user_id, sender_id: sender, message })
+      if (!result.data[0].is_sent) console.warn('Twitch dropped reply:', result.data[0].drop_reason?.code)
+    }
     let sync: (() => Promise<void>) | undefined
     settings.message = ''
     if (enabled) {
@@ -49,7 +53,11 @@ export function runtime(settings: Settings, history: History, commands: Commands
           if (!manager.canQueue(songReward)) throw new Error('Choose an eligible song reward.')
           const active = () => generation === version
           const handle = songHandler(settings.preferences, spotify, settings.apple, history, active, youtube)
-          sync = songWorker(history, twitch, user_id, songReward, handle, active, settings.directory + '/requests.sqlite')
+          sync = songWorker(history, twitch, user_id, songReward, handle, active, settings.directory + '/requests.sqlite', async item => {
+            if (!active()) return
+            const message = songConfirmation(item, settings.preferences)
+            if (message) await sendChat(message)
+          })
           commands.songsEnabled = true
           timer = setInterval(sync, 60000)
         }
@@ -64,9 +72,7 @@ export function runtime(settings: Settings, history: History, commands: Commands
     }, async event => {
       if (generation !== version || (sender !== user_id && event.chatter_user_id === sender)) return
       const message = reply(event.chatter_user_login, event.message.text)
-      if (!message) return
-      const result = await chat.account.api('chat/messages', 'POST', { broadcaster_id: user_id, sender_id: sender, message })
-      if (!result.data[0].is_sent) console.warn('Twitch dropped reply:', result.data[0].drop_reason?.code)
+      if (message) await sendChat(message)
     }, (event, added) => {
       if (version !== generation || !controls) return
       if (event.reward.id === songReward) {

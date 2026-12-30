@@ -178,7 +178,7 @@
               <div id="serviceSlot">
                 <section id="services">
                   <h3>Music services</h3>
-                  <small>Manual review needs no account. Save automatic modes to see their setup tabs. Keep music off your stream.</small>
+                  <small>Manual review needs no account. Save automatic modes to see their setup tabs.</small>
                   <div class="setupGrid" id="serviceModes"></div>
                   <label>Default for artist and title requests<select name="defaultService"></select></label>
                   <small id="musicGuide"></small>
@@ -186,6 +186,8 @@
               </div>
               <div id="musicLinks"></div>
               <label class="check"><input name="explicit" type="checkbox"> Allow explicit tracks</label>
+              <label class="check"><input name="songReplies" type="checkbox"> Confirm song requests in Twitch chat</label>
+              <small>Mention the viewer when a song is automatically added to the queue or playlist.</small>
               <div class="divider">
                 <h3>Twitch reward</h3>
                 <small>Choose an app-created reward with viewer input. Clear the ID to stop requests. Saving can process pending requests in live mode.</small>
@@ -198,7 +200,7 @@
           </section>
           <section id="spotifyPanel" data-group="Music" class="panel" hidden>
             <div class="panelTitle"><h2>Spotify</h2><span>Automatic only</span></div>
-            <p>Automatic queueing needs Spotify Premium and an active device. Keep audio off your stream and recordings.</p>
+            <p>Automatic queueing needs Spotify Premium and an active device.</p>
             <p id="musicAccount"></p>
             <div class="connect"><button type="button" data-role="spotify" disabled>Sign in with Spotify</button></div>
             <details id="spotifyApp">
@@ -426,7 +428,7 @@
       <li>For automatic requests, save your choices, then open each service tab to sign in and save a device or playlist. Track links choose their service. Text searches use your selected default.</li>
       <li>Return to <b>Song requests</b>, select <b>Find eligible rewards</b>, choose the music reward and save. In live mode this can process pending requests immediately.</li>
     </ol>
-    <p class="guideTip">Clear the song reward ID and save to stop requests. Playlist additions do not start playback. Keep music out of broadcasts and recordings.</p>
+    <p class="guideTip">Clear the song reward ID and save to stop requests. Playlist additions do not start playback.</p>
   </template>
   <template id="guide-spotify" data-title="Queue songs on Spotify">
     <ol>
