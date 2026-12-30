@@ -84,6 +84,7 @@ test('restore preserves disabled switches, custom replies and song availability'
   assert.equal(commands.list().find(c => c.name === '!hello')?.response, hello.response)
   commands.songsEnabled = true
   assert.equal(commands.list().find(c => c.name === '!sr')?.enabled, true)
+  assert.equal(createChatHandler(commands)('cam', '!sr'), 'Redeem Song Request with a supported track link or artist and title.')
 })
 
 test('admin API updates chat immediately and requires authentication and same origin', async t => {

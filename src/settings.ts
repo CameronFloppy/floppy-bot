@@ -19,7 +19,7 @@ export type Preferences = {
   spotifyMode: Mode, appleMode: Mode, youtubeMode: Mode, amazonMode: 'off' | 'manual',
   playlist: string, youtubeList: string, defaultService: string,
   rewards: boolean, separateBot: boolean, explicit: boolean, device: string,
-  songReward: string, userCooldown: number, globalCooldown: number
+  songReward: string, songReplies: boolean, userCooldown: number, globalCooldown: number
 }
 
 /** Read legacy environment settings as defaults until the administrator saves preferences. */
@@ -29,7 +29,7 @@ function defaults(): Preferences {
     playlist: '', youtubeList: '', defaultService: 'spotify',
     rewards: process.env.REWARDS_ENABLED === 'true', separateBot: false,
     explicit: process.env.ALLOW_EXPLICIT === 'true', device: process.env.SPOTIFY_DEVICE_NAME?.trim() ?? '',
-    songReward: process.env.SONG_REWARD_ID?.trim() ?? '', userCooldown: 10, globalCooldown: 2
+    songReward: process.env.SONG_REWARD_ID?.trim() ?? '', songReplies: false, userCooldown: 10, globalCooldown: 2
   }
 }
 
@@ -180,13 +180,13 @@ export class Settings {
 
   /** Validate all user-editable options and keep server-only values out of the settings file. */
   update(input: Partial<Preferences>) {
-    const { rewards, separateBot, explicit, device, songReward, userCooldown, globalCooldown,
+    const { rewards, separateBot, explicit, device, songReward, songReplies, userCooldown, globalCooldown,
       spotifyMode, appleMode, youtubeMode, amazonMode, playlist, youtubeList, defaultService } = { ...this.preferences, ...input }
     if (!['off', 'manual'].includes(amazonMode) || !['spotify', 'apple', 'youtube', 'amazon'].includes(defaultService) ||
       typeof youtubeList !== 'string' || !/^[a-zA-Z0-9_-]{0,180}$/.test(youtubeList) ||
       ![spotifyMode, appleMode, youtubeMode].every(mode => ['off', 'manual', 'auto'].includes(mode)) ||
       typeof playlist !== 'string' || !/^[a-zA-Z0-9._-]{0,180}$/.test(playlist)) throw new Error('Check music services and playlist.')
-    if ([rewards, separateBot, explicit].some(value => typeof value !== 'boolean') ||
+    if ([rewards, separateBot, explicit, songReplies].some(value => typeof value !== 'boolean') ||
       typeof device !== 'string' || device.length > 128 || typeof songReward !== 'string' ||
       !/^[a-zA-Z0-9-]{0,100}$/.test(songReward) ||
       !Number.isInteger(userCooldown) || userCooldown < 0 || userCooldown > 3600 ||
@@ -196,7 +196,8 @@ export class Settings {
     if (this.integrations.config.mappings.some(mapping => mapping.reward === songReward)) {
       throw new Error('Remove the integration for this reward before using it for songs.')
     }
-    const settings = { spotifyMode, appleMode, youtubeMode, amazonMode, playlist, youtubeList, defaultService, rewards, separateBot, explicit, device: device.trim(), songReward, userCooldown, globalCooldown }
+    const settings = { spotifyMode, appleMode, youtubeMode, amazonMode, playlist, youtubeList, defaultService,
+      rewards, separateBot, explicit, device: device.trim(), songReward, songReplies, userCooldown, globalCooldown }
     savePrivate(this.directory + '/settings.json', settings)
     this.preferences = settings
     this.onChange()

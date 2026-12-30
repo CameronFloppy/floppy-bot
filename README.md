@@ -1,8 +1,8 @@
 # Floppy Bot
 
-Floppy Bot manages one Twitch channel, chat commands and Channel Point requests. Run it in a **Windows or macOS window** while you stream, or use **Docker Compose** on an always-on server. Use one live instance per channel to avoid duplicate chat replies, playlist additions and OBS actions.
+Floppy Bot manages chat commands and Channel Point rewards for one Twitch channel. Viewers can request songs, trigger OBS Studio actions or run Home Assistant automations. Run it in a **Windows or macOS window** while you stream, or use **Docker Compose** on an always-on server. Use one live instance per channel to avoid duplicate chat replies, playlist additions and OBS actions.
 
-[Desktop](#desktop-setup) · [Server](#server-setup) · [Twitch](#connect-twitch) · [Rewards](#channel-point-rewards) · [Music](#song-requests) · [Home Assistant](#home-assistant-and-webhooks) · [OBS](#obs-studio) · [Builds](#development-and-github-actions)
+[Desktop](#desktop-setup) · [Updates](#desktop-updates) · [Server](#server-setup) · [Twitch](#connect-twitch) · [Commands](#chat-commands) · [Rewards](#channel-point-rewards) · [Music](#song-requests) · [Home Assistant](#home-assistant-and-webhooks) · [OBS](#obs-studio) · [Builds](#development-and-github-actions) · [Releases](#publish-a-version)
 
 **Development disclosure**
 
@@ -10,24 +10,28 @@ Development was AI-assisted. No AI-generated media was used in this version of F
 
 ## Desktop setup
 
-1. Download the ZIP for your computer from [GitHub Releases](https://github.com/CameronFloppy/floppy-bot/releases). For development builds, see [GitHub Actions and local builds](#development-and-github-actions). The packages include Node. You don't need to install Node or Docker to use a ZIP.
-2. Extract the entire archive. Use the matching package below.
+1. Open [GitHub Releases](https://github.com/CameronFloppy/floppy-bot/releases) and download the ZIP listed for your computer below. If the version you want hasn't been published yet, see [development builds](#desktop-builds). The packages include Node. You don't need to install Node or Docker to use a ZIP.
+2. Extract the entire archive to a writable folder. Keep the original app name so the updater can find it.
 3. Launch **Floppy Bot** and follow [Connect Twitch](#connect-twitch). The app opens a dedicated window and uses your default browser for provider sign-in. Return to the app when the browser prompts you.
 4. Keep the window open while using the bot. Closing the app stops it. Reopen it to resume with your saved accounts. Starting a configured bot can process outstanding song requests immediately.
 
-| Computer | Package | Launch |
+| Computer | Example package for v0.2.0 | Launch |
 | --- | --- | --- |
-| Windows x64 | `Floppy-Bot-win32-x64.zip` | Run `Floppy Bot.exe` next to `webview.node`. Install Microsoft's [WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) if missing. |
-| Mac with Apple silicon | `Floppy-Bot-darwin-arm64.zip` | Move `Floppy Bot.app` into Applications and open it. |
-| Intel Mac | `Floppy-Bot-darwin-x64.zip` | Move `Floppy Bot.app` into Applications and open it. |
+| Windows x64 | `Floppy-Bot-v0.2.0-win32-x64.zip` | Run `Floppy Bot.exe` next to `webview.node`. Install Microsoft's [WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) if missing. |
+| Mac with Apple silicon | `Floppy-Bot-v0.2.0-darwin-arm64.zip` | Move `Floppy Bot.app` into Applications and open it. |
+| Intel Mac | `Floppy-Bot-v0.2.0-darwin-x64.zip` | Move `Floppy Bot.app` into Applications and open it. |
 
-These are private development builds. Windows packages lack a publisher signature. Mac builds use ad-hoc signing and have no Apple notarization. Your OS may block downloaded builds. Only run builds from a trusted source. You can build from reviewed source locally.
+Use the version shown on the release page. Older releases such as v0.1.1 omit the version from ZIP names. If you’re running v0.1.1, install the first versioned ZIP manually. Your [profile](#storage-upgrades-and-troubleshooting) stays in place.
+
+Windows packages lack a publisher signature. Mac builds use ad-hoc signing and have no Apple notarization. Your OS may block downloaded builds. Only run builds from a trusted source. You can build from reviewed source locally.
 
 The desktop app uses a private session for the window. No admin password or configuration file is needed. Port 8787 must be free on the desktop. Close any SSH tunnel forwarding that port before starting. Apple Music sign-in also needs port 8788.
 
 ### Desktop updates
 
-Open **Settings → Updates** in a packaged desktop app. It checks public GitHub Releases at launch and every 24 hours by default. Turn off automatic checks to check manually. **Stable** excludes prereleases. **Beta** includes them. Returning to Stable waits for a newer stable version. Local development builds with the same version number do not count as an upgrade.
+Open **Settings → Updates** in a packaged desktop app to see the installed version and select **Check for updates**. This tab is hidden on the server and when running from source. By default the app checks GitHub Releases at launch and every 24 hours. You decide when to download and install.
+
+**Stable** excludes prereleases. **Beta** includes them. Returning to Stable waits for a newer stable version. The updater only offers newer versions with a ZIP for your platform. For example, if you installed a development build of `0.1.1`, publishing `v0.1.1` won't prompt you to update. To switch to that exact release, close the app and replace the desktop package manually, keeping your [profile](#storage-upgrades-and-troubleshooting).
 
 1. Review the release notes and choose **Download update**. Floppy Bot checks the ZIP against its embedded public key. An unsigned release requires a manual install.
 2. Save edits and finish streaming. Choose **Restart and install** and confirm. Canceling leaves the verified download available until you discard it, change channels or close the app.
@@ -75,7 +79,7 @@ docker compose ps
 docker compose logs --tail=50 bot
 ```
 
-After Twitch connects, look for **Connected**, send `!ping` in chat and expect **Pong!**. The container health check reports recent Twitch EventSub traffic. It can remain unhealthy while waiting for setup or a channel. It does not monitor external apps. Stop the service with `docker compose stop bot`.
+After Twitch connects, look for **Connected**. If `!ping` is enabled under [Commands](#chat-commands), send it in chat and expect **Pong!**. The container health check reports recent Twitch EventSub traffic. It can remain unhealthy while waiting for setup or a channel. It does not monitor external apps. Stop the service with `docker compose stop bot`.
 
 ## Connect Twitch
 
@@ -104,10 +108,20 @@ Use the tabs on the left or the section menu on small screens. Each form saves i
 | Channel | **Twitch channel** connects the broadcaster. **Chat cooldowns**, **Built-in commands** and **Bot account** are optional. |
 | Rewards | **Channel Points** enables reward access and reward creation. **Webhooks** and **OBS Studio** work independently. Use either, both or neither. |
 | Music | **Song requests** controls the reward, service modes and explicit tracks. Automatic services get their own tabs for sign-in and device or playlist selection. |
+| Desktop | **[Updates](#desktop-updates)** manages automatic checks, release channels and installation in packaged desktop apps. |
 
-**Commands** lets you add, rename, switch off and delete custom replies. Use `{user}` for the viewer's login. Built-ins include `!help`, `!ping`, `!botuptime` and `!sr` when songs are enabled. Default cooldowns are 10 seconds per viewer and 2 seconds across the channel. Set the viewer value to 0 to disable it.
+## Chat commands
 
-Use the trash can beside a command’s switch and confirm the name to delete it. Deletions persist across restarts. **Settings → Built-in commands → Restore defaults** brings back all deleted built-ins enabled. Existing switches and custom replies stay unchanged. Built-in names remain reserved. Deleting `!sr` only removes the chat reply and leaves song redemptions running. Deleted custom replies cannot be restored this way.
+In **Commands → + New command**, enter a trigger such as `!hello` and a reply such as `Welcome, {user}!`. Select **Save command**. The bot substitutes the viewer's login for `{user}`. You can rename, edit or switch off custom commands. Under **Settings → Chat cooldowns**, the defaults are 10 seconds per viewer and 2 seconds across the channel. Set the viewer value to 0 to disable it.
+
+| Built-in | What it does |
+| --- | --- |
+| `!help` | Lists enabled commands. |
+| `!ping` | Replies with **Pong!** to test the chat connection. |
+| `!botuptime` | Shows how many minutes the bot has been online. |
+| `!sr` | Explains how to redeem a song request. Appears only when song requests are active. |
+
+Use the trash can beside a command’s switch, check the name and select **Delete command**. Deletions persist across restarts. **Settings → Built-in commands → Restore defaults** restores and enables only the missing built-ins. Existing switches and custom replies stay unchanged. Built-in names remain reserved. Deleting `!sr` only removes the chat reply and leaves song redemptions running. Deleted custom replies cannot be restored this way.
 
 ## Channel Point rewards
 
@@ -129,7 +143,9 @@ Choose **Off**, **Manual review** or the supported automatic mode for each servi
 | YouTube Music | Music or standard YouTube watch link, or `youtu.be` link | YouTube playlist through YouTube Data API v3 |
 | Amazon Music | Full Amazon Music album or track link | Manual only. [Amazon's developer API](https://developer.amazon.com/docs/music/API_web_overview_v2.html) requires closed-beta approval. |
 
-You can mix modes. A recognized link selects its service. Artist and title text uses **Default for artist and title requests**. One request goes to one service. Automatic searches take the first match. Unsupported links and invalid searches can be refunded. A playlist addition does not start playback. Keep listening private and exclude music from broadcasts and recordings. Review the [Spotify queue policy](https://developer.spotify.com/documentation/web-api/reference/add-to-queue).
+You can mix modes. A recognized link selects its service. Artist and title text uses **Default for artist and title requests**. One request goes to one service. Automatic searches take the first match. Unsupported links and invalid searches can be refunded. A playlist addition does not start playback.
+
+To notify viewers, enable **Confirm song requests in Twitch chat** under **Settings → Song requests** and save. This is off by default. After Spotify accepts a request, the selected chat account posts “@viewer, your song request has been added to the queue!” Apple Music and YouTube confirmations say “playlist” instead. Manual reviews and refunds stay silent.
 
 **Finish setup after connecting the services below.** Return to **Settings → Song requests** and use **Find eligible rewards** to pick an app-owned text reward with queueing enabled. Select **Save song requests**. This can process pending requests immediately. Clear **Song reward ID** and save to stop song processing. The journal records an attempt before writing to a service. If a song write succeeds but Twitch is unavailable, only the Twitch status update is retried.
 
@@ -200,7 +216,21 @@ node src/main.ts dashboard
 
 For a new local preview, run `node src/main.ts setup-code` in a second terminal in the same directory. The optional `node --env-file=.env src/main.ts dashboard` loads legacy settings. Preview uses separate data from Docker. On Windows or macOS, `npm run desktop` starts the live desktop app. Use `npm run build:desktop` to build for that computer in `dist/`.
 
-The **Check and build** workflow runs on pushes, pull requests and manual dispatch. Linux checks types, browser scripts, tests, Compose configurations and the Docker image build. Native jobs package Windows x64 and both Mac architectures. They launch the bundled app with a disposable offline profile and check that first-run setup renders. Download the matching ZIP from the workflow run's **Artifacts** within 14 days. The workflow does not deploy the server or push container images.
+### Desktop builds
+
+Open [Check and build](https://github.com/CameronFloppy/floppy-bot/actions/workflows/check.yml), select the run for the commit you want and download your platform's ZIP under **Artifacts**. GitHub keeps these development builds for 14 days. Published packages appear separately under [GitHub Releases](https://github.com/CameronFloppy/floppy-bot/releases).
+
+Pushes, pull requests and manual runs all start the workflow. Linux checks types, browser and packaging scripts, tests, Compose configurations and the Docker image build. It never deploys the server or pushes container images.
+
+Windows x64, Apple silicon and Intel Mac jobs each build the app and run `--smoke-test` with a temporary offline profile. The test checks that the first-run screen and logo load. Before upload, each job extracts the ZIP, checks the app files and icons, and starts and cancels the installer without replacing any files.
+
+**Windows startup checks in v0.1.1.** The smoke test requests a redraw before processing window events so an unattended runner can keep loading the dashboard. It closes the app after the setup screen reports ready. Normal desktop launches keep their usual event loop.
+
+If **Smoke test Windows app** times out, open **Show Windows smoke test progress** in the same job. Look for `Requested dashboard`, `Page loaded`, `Setup rendered` and `Exiting with code 0`. The last entry helps distinguish a page that never loaded from a window that failed to close. The runner waits up to 75 seconds for the app process to exit.
+
+### Contributing
+
+Start each feature or fix from the latest `master` and open the pull request directly against `master`. Keep each PR independently mergeable. Include changes that need to ship together in one PR. Run the checks above before submitting.
 
 ### Sign desktop updates
 
@@ -212,12 +242,23 @@ gh secret set UPDATE_SIGNING_KEY --repo CameronFloppy/floppy-bot < .release-keys
 
 Back up the private key securely outside the repository. Never include it in commits, ZIPs, Docker builds, or logs. Keep the public key stable across releases. Losing or changing it requires a manual install to establish a new key.
 
-Only the release job signs the tested ZIPs. It publishes one detached `.sig` per package covering the release tag, file name and SHA-256 digest. A mismatched key stops publication. A missing key emits a warning and preserves manual ZIP releases. These signatures are independent of Windows publisher signing and Mac notarization.
+The release job adds the version tag to each tested ZIP name before signing. For example, `Floppy-Bot-win32-x64.zip` becomes `Floppy-Bot-v0.2.0-win32-x64.zip` for release `v0.2.0`. It publishes one detached `.sig` per package covering the release tag, file name and SHA-256 digest. A mismatched key stops publication. A missing key emits a warning and preserves manual ZIP releases. These signatures are independent of Windows publisher signing and Mac notarization.
 
 ### Publish a version
 
-1. Start a feature or fix branch from the latest `master`. When preparing a release, run `npm version patch --no-git-tag-version` or substitute `minor` or `major`. Include both `package.json` and `package-lock.json` in the pull request. Leave tag creation to the workflow.
+1. When preparing a release on your working branch, run `npm version patch --no-git-tag-version` or substitute `minor` or `major`. Include both `package.json` and `package-lock.json` in the pull request. Leave tag creation to the workflow.
 2. Merge the reviewed change into `master`. On a push to the default branch, Actions compares the package version before and after the entire push. Pull requests, feature branches, manual runs and unchanged versions only run checks and builds.
 3. After the Linux checks and all three native builds pass, Actions creates a tag such as `v0.2.0` at the tested commit and publishes a GitHub Release with generated notes and the three ZIPs. A version such as `0.2.0-rc.1` produces a prerelease. Existing tags are left untouched.
 
-If a build fails, fix it and rerun the original workflow when appropriate. If publication stops after creating a tag or draft, inspect the release and its assets before retrying. Review licensing and platform signing requirements before distributing builds outside the project.
+### Troubleshoot a missing release
+
+Open the **push** run for the merge commit on `master`. The `0.1.0` → `0.1.1` change in [PR #6](https://github.com/CameronFloppy/floppy-bot/pull/6) is an example of a release trigger.
+
+| What you see | What to check |
+| --- | --- |
+| All builds passed but **release** was skipped | Open **Detect a version change across the entire default-branch push**. If the version stayed the same, prepare a version bump. A manual build won't publish a release. |
+| A desktop job is queued | The release waits for all three platforms. A ZIP can appear in **Artifacts** while another job is waiting for a runner. |
+| A build failed or was canceled | Inspect the failed step and runner annotations. For a temporary runner problem, retry the failed jobs on the original version-changing push. |
+| Publication stopped after creating a tag or draft | Inspect the tag, draft and uploaded assets before retrying. The workflow skips an existing tag. |
+
+Review licensing and platform signing requirements before distributing builds outside the project.

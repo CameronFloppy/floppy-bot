@@ -129,17 +129,20 @@ jobs:
           path: packages
           merge-multiple: true
           skip-decompress: true
-      - name: Validate and sign desktop archives
+      - name: Validate, version and sign desktop archives
         env:
           TAG: ${{ needs.check.outputs.tag }}
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
-          assets=(packages/Floppy-Bot-{win32-x64,darwin-arm64,darwin-x64}.zip)
-          for asset in "${assets[@]}"; do
+          mkdir release
+          for target in win32-x64 darwin-arm64 darwin-x64; do
+            asset="packages/Floppy-Bot-$target.zip"
             unzip -tq "$asset"
+            # Keep build metadata filename-safe. The updater uses the same substitution.
+            mv "$asset" "release/Floppy-Bot-${TAG/+/_}-$target.zip"
           done
           if [[ -n "$UPDATE_SIGNING_KEY" ]]; then
-            node desktop/sign.mjs "$TAG" "${assets[@]}"
+            node desktop/sign.mjs "$TAG" release/*.zip
           else
             echo "::warning::No UPDATE_SIGNING_KEY configured. This release will require manual installation."
           fi
@@ -155,11 +158,7 @@ jobs:
             echo "$TAG already exists. Skipping release."
             exit 0
           fi
-          assets=(packages/Floppy-Bot-{win32-x64,darwin-arm64,darwin-x64}.zip)
-          if [[ -f "${assets[0]}.sig" ]]; then
-            assets+=("${assets[@]/%/.sig}")
-          fi
           flags=()
           if [[ "${TAG%%+*}" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$TAG" --target "$GITHUB_SHA" --title "Floppy Bot $TAG" \
-            --generate-notes "${flags[@]}" "${assets[@]}"
+            --generate-notes "${flags[@]}" release/*.zip*

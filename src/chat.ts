@@ -15,7 +15,7 @@ export class Commands {
   constructor(path: string, songsEnabled: boolean) {
     this.db = new DatabaseSync(path)
     this.songsEnabled = songsEnabled
-    this.builtins.set('!sr', 'Redeem Song Request with a supported track link or artist and title. Private listening only.')
+    this.builtins.set('!sr', 'Redeem Song Request with a supported track link or artist and title.')
     // Seed once, even if the user later deletes every command.
     this.db.exec('BEGIN IMMEDIATE')
     try {

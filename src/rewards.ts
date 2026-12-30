@@ -57,7 +57,7 @@ export async function createReward(twitch: Pick<Account, 'api'>, broadcaster: st
   const result = await twitch.api(path, 'POST', {
     title: title.trim(), cost, should_redemptions_skip_request_queue: false,
     ...(song ? {
-      is_user_input_required: true, prompt: 'Supported track link or artist and song title. For private listening only.',
+      is_user_input_required: true, prompt: 'Enter a supported track link or the artist and song title.',
       is_global_cooldown_enabled: true, global_cooldown_seconds: 60
     } : {})
   })
